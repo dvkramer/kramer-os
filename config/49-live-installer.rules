@@ -1,7 +1,8 @@
 polkit.addRule(function(action, subject) {
     if (subject.user == "kramer" &&
-        (action.id == "org.freedesktop.policykit.exec" ||
-         action.id == "com.github.calamares.calamares.pkexec.run")) {
+        (action.id == "com.github.calamares.calamares.pkexec.run" ||
+         (action.id == "org.freedesktop.policykit.exec" &&
+          action.lookup("program") == "/usr/bin/calamares"))) {
         return polkit.Result.YES;
     }
 });
