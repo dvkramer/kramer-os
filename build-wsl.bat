@@ -14,7 +14,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-wsl -d Ubuntu -- bash -eu -c 'SRC="$(wslpath -u "$1")"; exec bash "${SRC%/}/scripts/wsl-build.sh" "$SRC" "$2"' _ "%REPO_DIR%" "%CLEAN_FLAG%"
+wsl -d Ubuntu --cd "%REPO_DIR%" -e bash scripts/wsl-build.sh "%CLEAN_FLAG%"
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
     echo Build failed with exit code %RC%.

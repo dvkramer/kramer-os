@@ -3,9 +3,8 @@
 # and clean up disposable build trees while preserving .cache/.
 set -euo pipefail
 
-SRC="${1:?missing Windows repo path}"
-SRC="${SRC%/}"
-CLEAN_FLAG="${2:-0}"
+SRC="$PWD"
+CLEAN_FLAG="${1:-0}"
 WORK="$HOME/kramerOS"
 
 echo "=== Syncing $SRC -> $WORK ==="
