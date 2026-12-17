@@ -8,6 +8,7 @@
 /.pass1.iso
 
 /*.iso
+/*.sha256
 /*.qcow2
 /test-bios/
 /test-uefi/
