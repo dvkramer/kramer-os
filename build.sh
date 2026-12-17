@@ -97,12 +97,15 @@ dl() { # dl URL DEST — cached download
 run_in_rootfs() { chroot "$ROOTFS" "$@"; }
 
 mount_rootfs() {
+  mkdir -p "$CACHE/apt" "$ROOTFS/var/cache/apt/archives"
   mount --rbind /dev "$ROOTFS/dev"
   mount -t proc proc "$ROOTFS/proc"
   mount -t sysfs -o ro sysfs "$ROOTFS/sys"
   mount -t tmpfs tmpfs "$ROOTFS/run"
+  mount --bind "$CACHE/apt" "$ROOTFS/var/cache/apt/archives"
 }
 umount_rootfs() {
+  umount "$ROOTFS/var/cache/apt/archives" 2>/dev/null || true
   umount "$ROOTFS/run" "$ROOTFS/sys" "$ROOTFS/proc"
   umount -R "$ROOTFS/dev"
 }
@@ -130,7 +133,7 @@ if [ ! -f "$ROOTFS/.packages-done" ]; then
   fi
   run_in_rootfs apt-get update
   mapfile -t packages < <(grep -Ev '^(#.*|chatgpt|microsoft-edge-stable|)$' packages.txt)
-  run_in_rootfs apt-get install -y --no-install-recommends "${packages[@]}"
+  run_in_rootfs apt-get install -y --no-install-recommends -o APT::Keep-Downloaded-Packages=true "${packages[@]}"
   touch "$ROOTFS/.packages-done"
 fi
 
@@ -260,6 +263,7 @@ printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$ROOTFS/etc/net
 chmod 600 "$ROOTFS/etc/netplan/01-network-manager-all.yaml"
 run_in_rootfs systemctl enable NetworkManager.service sddm.service systemd-resolved.service
 ln -sfn /lib/systemd/system/graphical.target "$ROOTFS/etc/systemd/system/default.target"
+umount "$ROOTFS/var/cache/apt/archives" 2>/dev/null || true
 run_in_rootfs apt-get clean
 rm -rf "$ROOTFS"/var/lib/apt/lists/*
 truncate -s0 "$ROOTFS/etc/machine-id"
