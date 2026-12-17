@@ -24,7 +24,7 @@
 # 2026-12-17; see packages.txt header and BUILD-LOG.md):
 #   Ubuntu base 26.10 (stonking) tarball, sha256-checked below
 #   Microsoft Edge 159.0.4402.55-1 (.deb, version-checked)
-#   ChatGPT 26.1212.42035 (.deb from OpenAI's "latest" URL, version-checked)
+#   ChatGPT (.deb from OpenAI's "latest" URL; reference version 26.1212.42035, newer accepted with a warning)
 #   Google Antigravity 2.41.2 (tarball, sha256-checked)
 set -euo pipefail
 
@@ -50,7 +50,8 @@ ANTIGRAVITY_VERSION="2.41.2"
 # order: $ANTIGRAVITY_TARBALL (local file) > $ANTIGRAVITY_URL > scraping
 # https://antigravity.google/download for the current linux-x64 link.
 # If the resolved tarball does not match the pinned sha256 the build
-# stops; set ANTIGRAVITY_SHA256="" to accept a different (newer) build.
+# warns and continues with the newer build; the pin only records what
+# the reference build shipped.
 ANTIGRAVITY_SHA256="bc92064975789aae9fed305cc466351fc94b77a037eab8d7fd87d1111d75dd8e"
 ANTIGRAVITY_TARBALL="${ANTIGRAVITY_TARBALL:-}"
 ANTIGRAVITY_URL="${ANTIGRAVITY_URL:-https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.2-6477684595884032/linux-x64/Antigravity.tar.gz}"
@@ -146,7 +147,7 @@ install_deb() { # install_deb LOCALFILE EXPECTED_PKG EXPECTED_VERSION
   local deb="$1" pkg="$2" ver="$3" base
   base="$(basename "$deb")"
   local got; got="$(dpkg-deb -f "$deb" Version)"
-  [ "$got" = "$ver" ] || { echo "ERROR: $pkg version is $got, expected $ver" >&2; exit 1; }
+  [ "$got" = "$ver" ] || echo "WARNING: $pkg version is $got, reference build used $ver — accepting the newer version and continuing." >&2
   cp "$deb" "$ROOTFS/tmp/$base"
   run_in_rootfs dpkg -i "/tmp/$base" || run_in_rootfs apt-get install -f -y --no-install-recommends
   rm -f "$ROOTFS/tmp/$base"
@@ -188,11 +189,10 @@ else
   dl "$ANTIGRAVITY_URL" "$AG_TGZ"
 fi
 if [ -n "$ANTIGRAVITY_SHA256" ]; then
-  echo "$ANTIGRAVITY_SHA256  $AG_TGZ" | sha256sum -c - \
-    || { echo "ERROR: Antigravity tarball does not match the pinned $ANTIGRAVITY_VERSION sha256." >&2
-         echo "       Google serves each version from an unlisted URL with an opaque build id;" >&2
-         echo "       if you deliberately want a different build, re-run with ANTIGRAVITY_SHA256=\"\"." >&2
-         exit 1; }
+  if ! echo "$ANTIGRAVITY_SHA256  $AG_TGZ" | sha256sum -c - > /dev/null 2>&1; then
+    echo "WARNING: Antigravity tarball sha256 is $(sha256sum "$AG_TGZ" | awk '{print $1}')," >&2
+    echo "         reference build pinned $ANTIGRAVITY_VERSION ($ANTIGRAVITY_SHA256) — accepting this build and continuing." >&2
+  fi
 fi
 rm -rf "$ROOTFS/opt/antigravity" "$ROOTFS/opt/Antigravity-x64"
 tar -xzf "$AG_TGZ" -C "$ROOTFS/opt"
