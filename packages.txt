@@ -152,7 +152,7 @@ konsole
 kpackagetool6
 kscreen
 kwallet6
-kwin-x11
+kwin-wayland
 libaccountsservice1
 libacl1
 libadwaita-1-0
@@ -734,7 +734,7 @@ plasma-desktop
 plasma-discover
 plasma-nm
 plasma-pa
-plasma-session-x11
+plasma-session-wayland
 plasma-workspace
 plymouth
 plymouth-label
@@ -853,6 +853,7 @@ xserver-xorg
 xserver-xorg-core
 xserver-xorg-input-all
 xserver-xorg-input-libinput
+xwayland
 xz-utils
 zlib1g
 zstd

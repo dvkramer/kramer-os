@@ -7,7 +7,7 @@ packages=(
     calamares pkexec polkitd rsync squashfs-tools locales
     dosfstools gdisk parted util-linux mount fdisk e2fsprogs btrfs-progs
     xfsprogs f2fs-tools ntfs-3g cryptsetup-bin cryptsetup-initramfs
-    passwd sudo systemd initramfs-tools sddm plasma-session-x11
+    passwd sudo systemd initramfs-tools sddm plasma-session-wayland
     grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed
     shim-signed efibootmgr mokutil
 )
@@ -42,7 +42,7 @@ tools=(
     mkfs.vfat mkfs.ext4 mkfs.btrfs mkfs.xfs mkfs.f2fs mkfs.ntfs
     sgdisk sfdisk parted partprobe cryptsetup mkswap swapon chattr
     locale-gen localedef systemd-machine-id-setup getent groupadd useradd
-    usermod userdel chown chmod passwd sudo sddm startplasma-x11 update-initramfs
+    usermod userdel chown chmod passwd sudo sddm startplasma-wayland update-initramfs
     grub-install grub-mkconfig grub-probe efibootmgr mokutil
 )
 for tool in "${tools[@]}"; do
