@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Antigravity
+GenericName=AI Coding Agent
+Comment=Google Antigravity agent platform
+Keywords=antigravity;google;agent;code;ai;
+Exec=/opt/antigravity/antigravity %U
+Icon=antigravity
+Terminal=false
+Type=Application
+StartupNotify=true
+StartupWMClass=Antigravity
+Categories=Development;IDE;

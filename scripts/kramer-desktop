@@ -1,0 +1,14 @@
+#!/bin/sh
+flag="$HOME/.config/kramer-desktop-initialized"
+[ ! -e "$flag" ] || exit 0
+for attempt in $(seq 1 30); do
+    props=$(xfconf-query -c xfce4-desktop -l | grep '/last-image$')
+    if [ -n "$props" ]; then
+        echo "$props" | while read -r prop; do
+            xfconf-query -c xfce4-desktop -p "$prop" -s /usr/share/backgrounds/kramer-os.png
+        done
+        touch "$flag"
+        break
+    fi
+    sleep 1
+done
