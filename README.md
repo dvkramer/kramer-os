@@ -7,14 +7,14 @@ Kramer OS is an Ubuntu 26.10 amd64 live desktop with Xfce, Calamares, Microsoft 
 Use a dedicated amd64 Ubuntu build VM with root, internet access, private mount namespaces and at least 20 GiB free. In the repository root run
 
 ```sh
-sudo apt-get install curl ca-certificates squashfs-tools xorriso mtools dosfstools util-linux
+sudo apt-get install curl ca-certificates squashfs-tools xorriso mtools dosfstools util-linux dpkg-dev
 sudo ./build.sh
 sha256sum kramer-os-1.0.iso
 ```
 
 The script downloads Ubuntu Base, installs the packages in [packages.txt](packages.txt) and their dependencies, then installs the vendor applications. It applies the configuration in this checkout, builds BIOS and signed UEFI boot media, and writes `kramer-os-1.0.iso`. Use `sudo CLEAN=1 ./build.sh` to discard the generated root, ISO tree and download cache before rebuilding.
 
-Ubuntu package versions can change. The vendor downloads are SHA-256 checked. OpenAI's latest URL may change. To use the original package, put a matching download in `.cache/chatgpt_amd64.deb`. Review and update the version and checksum in [build.sh](build.sh) before accepting a new vendor release.
+Ubuntu package versions can change. Vendor downloads warn and continue on version or SHA-256 drift (so newer Edge, ChatGPT or Antigravity builds do not break `build.sh`). A GitHub Actions workflow in [.github/workflows/build.yml](.github/workflows/build.yml) runs `verify/check-installer.py` on every push and builds/uploads `kramer-os-1.0.iso` on `main` pushes or manual dispatch.
 
 ## Repair an existing build
 

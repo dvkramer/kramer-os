@@ -34,7 +34,11 @@ if [[ $mode == --install ]]; then
     unshare --mount --propagation private bash installer/prepare.sh "$root"
 else
     # Repacking an already prepared tree checks dependencies without downloading packages.
-    chroot "$root" /bin/bash -c "$(cat installer/packages.sh)" installer --offline
+    unshare --mount --propagation private bash -eu -c '
+        mount -t proc proc "$1/proc"
+        mount --rbind /dev "$1/dev"
+        chroot "$1" /bin/bash -c "$(cat installer/packages.sh)" installer --offline
+    ' _ "$root"
 fi
 bash installer/stage.sh "$root"
 [[ -s "$mbr" ]] || { echo "Missing GRUB hybrid MBR: $mbr" >&2; exit 1; }

@@ -125,6 +125,9 @@ mount_rootfs
 # ================================================================ stage b
 echo "=== [b] package manifest (packages.txt) ==="
 if [ ! -f "$ROOTFS/.packages-done" ]; then
+  if [ -f "$ROOTFS/etc/apt/sources.list.d/ubuntu.sources" ]; then
+    sed -i 's/^Components:.*/Components: main restricted universe multiverse/' "$ROOTFS/etc/apt/sources.list.d/ubuntu.sources"
+  fi
   run_in_rootfs apt-get update
   mapfile -t packages < <(grep -Ev '^(#.*|chatgpt|microsoft-edge-stable|)$' packages.txt)
   run_in_rootfs apt-get install -y --no-install-recommends "${packages[@]}"

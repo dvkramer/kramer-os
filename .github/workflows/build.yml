@@ -1,0 +1,93 @@
+name: Build Kramer OS
+
+on:
+  push:
+    branches: [main, chatgpt]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Split and publish ISO parts to a GitHub Release (< 2 GiB per asset)"
+        type: boolean
+        default: false
+      release_tag:
+        description: "Release tag when publish_release is enabled"
+        type: string
+        default: "v1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install verification dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-yaml python3-jsonschema curl
+
+      - name: Fetch Calamares 3.3.14 schemas and verify installer config
+        run: |
+          mkdir -p /tmp/calamares-schemas
+          curl -fsSL https://github.com/calamares/calamares/archive/refs/tags/v3.3.14.tar.gz \
+            | tar -xz -C /tmp/calamares-schemas --strip-components=1 --wildcards 'calamares-3.3.14/src/modules/*/*.schema.yaml'
+          python3 verify/check-installer.py --upstream /tmp/calamares-schemas
+
+      - name: Check shell script syntax
+        run: |
+          bash -n build.sh build-fixed.sh scripts/kramer-desktop installer/packages.sh installer/prepare.sh installer/stage.sh
+          sh -n initramfs/casper
+
+  build-iso:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile
+          df -h
+
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl ca-certificates squashfs-tools xorriso mtools dosfstools util-linux dpkg-dev
+
+      - name: Build Kramer OS ISO from scratch
+        run: |
+          sudo ./build.sh
+          ls -lh kramer-os-1.0.iso
+          sha256sum kramer-os-1.0.iso | tee kramer-os-1.0.iso.sha256
+          xorriso -indev kramer-os-1.0.iso -report_el_torito plain
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kramer-os-1.0-iso
+          path: |
+            kramer-os-1.0.iso
+            kramer-os-1.0.iso.sha256
+          retention-days: 14
+
+      - name: Split and publish GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-parts
+          split -b 1900M -d -a 2 kramer-os-1.0.iso release-parts/kramer-os-1.0.iso.part
+          cp kramer-os-1.0.iso.sha256 release-parts/
+          (cd release-parts && sha256sum kramer-os-1.0.iso.part* > SHA256SUMS.txt)
+          if gh release view "${{ inputs.release_tag }}" >/dev/null 2>&1; then
+            gh release upload "${{ inputs.release_tag }}" release-parts/* --clobber
+          else
+            gh release create "${{ inputs.release_tag }}" release-parts/* --title "Kramer OS 1.0" --notes "Reassemble with: cat kramer-os-1.0.iso.part* > kramer-os-1.0.iso && sha256sum -c kramer-os-1.0.iso.sha256"
+          fi
