@@ -1,0 +1,8 @@
+#!/bin/sh
+# Launch Kramer Intelligence in Microsoft Edge app mode when available,
+# falling back to the default browser before companion apps are installed.
+url="https://kramerintel.vercel.app"
+if command -v microsoft-edge >/dev/null 2>&1; then
+    exec microsoft-edge --app="$url" "$@"
+fi
+exec xdg-open "$url"

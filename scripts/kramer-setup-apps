@@ -1,0 +1,126 @@
+#!/bin/bash
+# On-demand installer for proprietary companion apps (Microsoft Edge, ChatGPT,
+# Google Antigravity IDE + agy CLI) downloaded directly from official vendor
+# sources rather than bundled in the Kramer OS ISO.
+set -euo pipefail
+
+TMPDIR_WORK=""
+cleanup() {
+  local rc=$?
+  [ -n "$TMPDIR_WORK" ] && rm -rf "$TMPDIR_WORK"
+  if [ "$rc" -ne 0 ] && [ -t 0 ]; then
+    echo ""
+    echo "Companion app setup did not finish (exit code $rc)."
+    read -rp "Press Enter to close (you can re-run 'Install Kramer Apps' anytime)..." _ || true
+  fi
+}
+trap cleanup EXIT
+
+wait_for_network() {
+  while ! curl -fsSI --max-time 5 https://packages.microsoft.com/keys/microsoft.asc >/dev/null 2>&1; do
+    echo "No internet connection detected."
+    echo "Please connect to Wi-Fi or Ethernet, then press Enter to retry (or Ctrl+C to skip)."
+    if [ -t 0 ]; then
+      read -rp "> " _
+    else
+      exit 1
+    fi
+  done
+}
+
+install_edge() {
+  echo "=== [1/3] Installing Microsoft Edge ==="
+  curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
+    | gpg --dearmor \
+    | sudo tee /usr/share/keyrings/microsoft-edge.gpg >/dev/null
+  sudo chmod 644 /usr/share/keyrings/microsoft-edge.gpg
+  printf 'deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-edge.gpg] https://packages.microsoft.com/repos/edge stable main\n' \
+    | sudo tee /etc/apt/sources.list.d/microsoft-edge.list >/dev/null
+  sudo apt-get update
+  sudo apt-get install -y microsoft-edge-stable
+
+  if [ -f /usr/share/applications/microsoft-edge.desktop ]; then
+    if [ -d "$HOME/Desktop" ]; then
+      install -D -m 0755 /usr/share/applications/microsoft-edge.desktop "$HOME/Desktop/microsoft-edge.desktop"
+    fi
+    sudo install -D -m 0755 /usr/share/applications/microsoft-edge.desktop /etc/skel/Desktop/microsoft-edge.desktop
+  fi
+}
+
+install_chatgpt() {
+  echo "=== [2/3] Installing ChatGPT ==="
+  local deb="$TMPDIR_WORK/chatgpt_amd64.deb"
+  curl -fL --retry 3 -o "$deb" \
+    https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb
+  sudo apt-get install -y "$deb"
+}
+
+install_antigravity() {
+  echo "=== [3/3] Installing Google Antigravity IDE + agy CLI ==="
+  local html url tgz extract_dir src_dir icon_src desktop_src
+  html="$(curl -fsSL --compressed --retry 3 'https://antigravity.google/download/?os=linux')"
+  url="$(printf '%s\n' "$html" \
+    | grep -oE 'https://storage\.googleapis\.com/antigravity-public/antigravity-hub/[^"<> ]+/linux-x64/Antigravity\.tar\.gz' \
+    | sort -u | head -n1 || true)"
+  [ -n "$url" ] || { echo "ERROR: Could not resolve Antigravity download URL." >&2; return 1; }
+
+  tgz="$TMPDIR_WORK/Antigravity.tar.gz"
+  extract_dir="$TMPDIR_WORK/ag"
+  mkdir -p "$extract_dir"
+  curl -fL --retry 3 -o "$tgz" "$url"
+  tar --no-same-owner -xzf "$tgz" -C "$extract_dir"
+  src_dir="$(find "$extract_dir" -mindepth 1 -maxdepth 1 -type d | head -n1)"
+  [ -n "$src_dir" ] || { echo "ERROR: Unexpected Antigravity archive layout." >&2; return 1; }
+
+  sudo rm -rf /opt/antigravity
+  sudo mv "$src_dir" /opt/antigravity
+  sudo chmod 755 /opt/antigravity
+  [ ! -f /opt/antigravity/chrome-sandbox ] || sudo chmod 4755 /opt/antigravity/chrome-sandbox
+  sudo ln -sfn /opt/antigravity/antigravity /usr/bin/antigravity
+
+  icon_src="$(find /opt/antigravity -maxdepth 4 -iname '*antigravity*.png' | head -n1 || true)"
+  desktop_src="/usr/local/share/kramer/antigravity.desktop"
+  if [ -f "$desktop_src" ]; then
+    if [ -n "$icon_src" ]; then
+      sudo install -D -m 0644 "$icon_src" /usr/share/icons/hicolor/256x256/apps/antigravity.png
+      sudo install -D -m 0644 "$desktop_src" /usr/share/applications/antigravity.desktop
+    else
+      sed 's/^Icon=antigravity$/Icon=applications-development/' "$desktop_src" \
+        | sudo tee /usr/share/applications/antigravity.desktop >/dev/null
+      sudo chmod 644 /usr/share/applications/antigravity.desktop
+    fi
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    sudo gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+  fi
+
+  echo "Installing agy CLI to /usr/local/bin..."
+  curl -fsSL https://antigravity.google/cli/install.sh | sudo bash -s -- --dir /usr/local/bin
+}
+
+echo "Kramer OS Companion Apps Setup"
+echo "This downloads Microsoft Edge, ChatGPT, and Google Antigravity from official vendor sources."
+echo ""
+
+wait_for_network
+sudo -v
+TMPDIR_WORK="$(mktemp -d)"
+
+install_edge
+install_chatgpt
+install_antigravity
+
+mkdir -p "$HOME/.config"
+touch "$HOME/.config/kramer-apps-done"
+rm -f "$HOME/Desktop/kramer-setup-apps.desktop"
+
+if command -v kbuildsycoca6 >/dev/null 2>&1; then
+  kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+fi
+/usr/local/bin/kramer-desktop --refresh >/dev/null 2>&1 || true
+
+echo ""
+echo "Done! Microsoft Edge, ChatGPT, and Google Antigravity (plus agy CLI) are installed."
+if [ -t 0 ]; then
+  read -rp "Press Enter to close..." _ || true
+fi

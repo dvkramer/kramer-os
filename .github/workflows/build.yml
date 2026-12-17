@@ -2,7 +2,7 @@ name: Build Kramer OS
 
 on:
   push:
-    branches: [main, chatgpt, gemini]
+    branches: [main, chatgpt, gemini, gemini-next]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -39,8 +39,8 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n build.sh build-fixed.sh scripts/kramer-desktop installer/packages.sh installer/prepare.sh installer/stage.sh
-          sh -n initramfs/casper
+          bash -n build.sh build-fixed.sh scripts/kramer-setup-apps scripts/wsl-build.sh installer/packages.sh installer/prepare.sh installer/stage.sh
+          sh -n initramfs/casper scripts/kramer-desktop scripts/kramer-intelligence scripts/kramer-apps-firstboot
 
   build-iso:
     needs: verify

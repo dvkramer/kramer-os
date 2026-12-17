@@ -1,52 +1,30 @@
 #!/bin/bash
-# Kramer OS 1.0 — self-contained, from-scratch build.
+# Kramer OS 1.0 — self-contained, redistributable, from-scratch build.
 #
-# Starts from downloadable inputs only (Ubuntu base tarball + the package
-# archive + three vendor downloads) and produces kramer-os-1.0.iso in this
-# directory. Nothing outside this repository is required: the package
-# manifest (packages.txt), the Calamares configuration, branding, Plymouth
-# theme, desktop files and the patched casper script all live in this repo
-# and are copied into the image by the overlay stage below.
+# Starts from downloadable open-source inputs only (Ubuntu base tarball + the
+# Ubuntu package archive) and produces kramer-os-1.0.iso in this directory.
+# Proprietary companion apps (Microsoft Edge, ChatGPT, Google Antigravity)
+# are NOT bundled in the ISO; they are installed on-demand on the installed
+# system via kramer-setup-apps from the official vendor sources.
 #
 # Requirements (normal Linux host, root, e.g. a GitHub Actions ubuntu runner):
 #   apt packages: curl ca-certificates squashfs-tools xorriso grub-common
 #                 mtools dosfstools dpkg-dev
-#   ~15 GB free disk, network access to cdimage.ubuntu.com,
-#   archive.ubuntu.com, packages.microsoft.com, persistent.oaistatic.com
-#   and storage.googleapis.com.
+#   ~15 GB free disk, network access to cdimage.ubuntu.com and archive.ubuntu.com.
 #
 # Usage:  sudo ./build.sh
 # Stages are marked with a marker file (rootfs/.extracted) and cached
 # downloads (.cache/), so re-running resumes instead of starting over.
 # Set CLEAN=1 to wipe rootfs/, iso/, esp/ and the cache first.
 #
-# Pinned inputs (versions reproduced from the reference build of
-# 2026-12-17; see packages.txt header and BUILD-LOG.md):
+# Pinned inputs:
 #   Ubuntu base 26.10 (stonking) tarball, sha256-checked below
-#   Microsoft Edge 159.0.4402.55-1 (.deb, version-checked; newer accepted with warning)
-#   ChatGPT (.deb from OpenAI's "latest" URL; reference version 26.1212.42035, newer accepted with warning)
-#   Google Antigravity 2.41.2 (tarball, sha256-checked; newer accepted with warning)
 set -euo pipefail
 
 # ---------------------------------------------------------------- pins
 SUITE=stonking
 BASE_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/26.10/release/ubuntu-base-26.10-base-amd64.tar.gz"
 BASE_SHA256="ff50c868fa972e956b6406d7efc6e3e47746247f5b301a7c29465e609788c3fc"
-
-EDGE_VERSION="159.0.4402.55-1"
-EDGE_SHA256="8795ce60b8125b5d9c8d8a9a2e87553f9fee923de8231ff2eacba2f423f214bb"
-EDGE_URL="https://packages.microsoft.com/repos/edge/pool/main/m/microsoft-edge-stable/microsoft-edge-stable_${EDGE_VERSION}_amd64.deb"
-
-CHATGPT_VERSION="26.1212.42035"
-# OpenAI publishes the ChatGPT Linux preview only at a moving "latest" URL.
-# If OpenAI ships a newer build, warn and continue with the downloaded .deb.
-CHATGPT_SHA256="fd244a5d0ca4da1b451b78ef310871e44960d15e5c05b4ba12a6adfc081c964f"
-CHATGPT_URL="https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb"
-
-ANTIGRAVITY_VERSION="2.41.2"
-ANTIGRAVITY_SHA256="bc92064975789aae9fed305cc466351fc94b77a037eab8d7fd87d1111d75dd8e"
-ANTIGRAVITY_TARBALL="${ANTIGRAVITY_TARBALL:-}"
-ANTIGRAVITY_URL="${ANTIGRAVITY_URL:-https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.2-6477684595884032/linux-x64/Antigravity.tar.gz}"
 
 ESP_SIZE_MB=8          # FAT12 ESP, appended to the ISO as GPT partition 2
 ESP_LABEL=ESP
@@ -120,7 +98,7 @@ if [ ! -f "$ROOTFS/.extracted" ]; then
   touch "$ROOTFS/.extracted"
 fi
 
-# chroot plumbing shared by stages b–d: DNS + no service starts
+# chroot plumbing shared by stages b–c: DNS + no service starts
 rm -f "$ROOTFS/etc/resolv.conf"; cat /etc/resolv.conf > "$ROOTFS/etc/resolv.conf"
 printf '#!/bin/sh\nexit 101\n' > "$ROOTFS/usr/sbin/policy-rc.d"; chmod +x "$ROOTFS/usr/sbin/policy-rc.d"
 mount_rootfs
@@ -132,80 +110,13 @@ if [ ! -f "$ROOTFS/.packages-done" ]; then
     sed -i 's/^Components:.*/Components: main restricted universe multiverse/' "$ROOTFS/etc/apt/sources.list.d/ubuntu.sources"
   fi
   run_in_rootfs apt-get update
-  mapfile -t packages < <(grep -Ev '^(#.*|chatgpt|microsoft-edge-stable|)$' packages.txt)
+  mapfile -t packages < <(grep -Ev '^(#.*|chatgpt|microsoft-edge-stable|[[:space:]]*)$' packages.txt)
   run_in_rootfs apt-get install -y --no-install-recommends -o APT::Keep-Downloaded-Packages=true "${packages[@]}"
   touch "$ROOTFS/.packages-done"
 fi
 
 # ================================================================ stage c
-echo "=== [c] vendor apps ==="
-install_deb() { # install_deb LOCALFILE EXPECTED_PKG EXPECTED_VERSION
-  local deb="$1" pkg="$2" ver="$3" base
-  base="$(basename "$deb")"
-  local got; got="$(dpkg-deb -f "$deb" Version)"
-  [ "$got" = "$ver" ] || echo "WARNING: $pkg version is $got, reference build used $ver — accepting and continuing." >&2
-  cp "$deb" "$ROOTFS/tmp/$base"
-  run_in_rootfs apt-get install -y --no-install-recommends --no-remove "/tmp/$base"
-  rm -f "$ROOTFS/tmp/$base"
-  run_in_rootfs dpkg-query -W -f='${Status}\n' "$pkg" | grep -q "install ok installed" \
-    || { echo "ERROR: $pkg did not install" >&2; exit 1; }
-}
-
-warn_sha256() { # warn_sha256 EXPECTED_SHA256 FILE LABEL
-  local expected="$1" file="$2" label="$3"
-  [ -n "$expected" ] || return 0
-  if ! echo "$expected  $file" | sha256sum -c - >/dev/null 2>&1; then
-    echo "WARNING: $label sha256 is $(sha256sum "$file" | awk '{print $1}'), reference was $expected — continuing." >&2
-  fi
-}
-
-# --- Microsoft Edge (pinned .deb; its postinst registers the Edge apt repo)
-dl "$EDGE_URL" "$CACHE/microsoft-edge-stable_${EDGE_VERSION}_amd64.deb"
-warn_sha256 "$EDGE_SHA256" "$CACHE/microsoft-edge-stable_${EDGE_VERSION}_amd64.deb" "Microsoft Edge"
-install_deb "$CACHE/microsoft-edge-stable_${EDGE_VERSION}_amd64.deb" microsoft-edge-stable "$EDGE_VERSION"
-
-# --- ChatGPT (official OpenAI Linux preview .deb; its postinst embeds the
-# signing key and writes the keyring + apt sources + /etc/default/chatgpt
-# itself, so a plain dpkg -i reproduces all of them)
-rm -f "$CACHE/chatgpt_amd64.deb"   # "latest" URL: never reuse a stale cache
-dl "$CHATGPT_URL" "$CACHE/chatgpt_amd64.deb"
-warn_sha256 "$CHATGPT_SHA256" "$CACHE/chatgpt_amd64.deb" "ChatGPT"
-install_deb "$CACHE/chatgpt_amd64.deb" chatgpt "$CHATGPT_VERSION"
-for f in usr/share/keyrings/chatgpt-archive-keyring.gpg \
-         etc/apt/sources.list.d/chatgpt.sources \
-         var/lib/chatgpt/repository.sources; do
-  [ -f "$ROOTFS/$f" ] || { echo "ERROR: ChatGPT postinst did not create $f" >&2; exit 1; }
-done
-grep -q 'repo_add_once="false"' "$ROOTFS/etc/default/chatgpt" \
-  || { echo "ERROR: /etc/default/chatgpt does not hold repo_add_once=\"false\"" >&2; exit 1; }
-
-# --- Google Antigravity (vendor tarball -> /opt/antigravity)
-AG_TGZ=""
-if [ -n "$ANTIGRAVITY_TARBALL" ]; then
-  AG_TGZ="$ANTIGRAVITY_TARBALL"
-else
-  if [ -z "$ANTIGRAVITY_URL" ]; then
-    echo "  resolving Antigravity tarball URL from https://antigravity.google/download"
-    ANTIGRAVITY_URL="$(curl -fsSL --compressed --retry 3 "https://antigravity.google/download" \
-      | grep -oE 'https://storage\.googleapis\.com/antigravity-public/antigravity-hub/[^"<> ]+/linux-x64/Antigravity\.tar\.gz' \
-      | sort -u | head -n1 || true)"
-    [ -n "$ANTIGRAVITY_URL" ] || { echo "ERROR: could not resolve an Antigravity tarball URL; set ANTIGRAVITY_URL or ANTIGRAVITY_TARBALL" >&2; exit 1; }
-  fi
-  AG_TGZ="$CACHE/antigravity.tar.gz"
-  dl "$ANTIGRAVITY_URL" "$AG_TGZ"
-fi
-warn_sha256 "$ANTIGRAVITY_SHA256" "$AG_TGZ" "Antigravity"
-rm -rf "$ROOTFS/opt/antigravity" "$ROOTFS/opt/Antigravity-x64"
-tar --no-same-owner -xzf "$AG_TGZ" -C "$ROOTFS/opt"
-mv "$ROOTFS/opt/Antigravity-x64" "$ROOTFS/opt/antigravity"
-chmod 755 "$ROOTFS/opt/antigravity"
-[ ! -f "$ROOTFS/opt/antigravity/chrome-sandbox" ] || chmod 4755 "$ROOTFS/opt/antigravity/chrome-sandbox"
-ln -sfn /opt/antigravity/antigravity "$ROOTFS/usr/bin/antigravity"
-install -m 0644 applications/antigravity.desktop "$ROOTFS/usr/share/applications/antigravity.desktop"
-install -D -m 0644 assets/antigravity.png "$ROOTFS/usr/share/icons/hicolor/256x256/apps/antigravity.png"
-
-# ================================================================ stage d
-echo "=== [d] Kramer OS overlay ==="
+echo "=== [c] Kramer OS overlay ==="
 bash installer/stage.sh "$ROOTFS"
 mkdir -p "$ROOTFS/usr/share/sddm/themes/breeze"
 printf '[General]\nbackground=/usr/share/backgrounds/kramer-os.png\ntype=image\n' \
@@ -245,9 +156,15 @@ cp -r plymouth/kramer "$ROOTFS/usr/share/plymouth/themes/kramer"
 run_in_rootfs update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/kramer/kramer.plymouth 200
 run_in_rootfs update-alternatives --set default.plymouth /usr/share/plymouth/themes/kramer/kramer.plymouth
 install -D -m 0644 assets/logo.png "$ROOTFS/usr/share/pixmaps/kramer-intel.png"
+install -D -m 0755 scripts/kramer-intelligence "$ROOTFS/usr/local/bin/kramer-intelligence"
 install -D -m 0755 desktop/kramer-intelligence.desktop "$ROOTFS/etc/skel/Desktop/kramer-intelligence.desktop"
 install -D -m 0644 desktop/kramer-intelligence.desktop "$ROOTFS/usr/share/applications/kramer-intelligence.desktop"
-install -D -m 0755 "$ROOTFS/usr/share/applications/microsoft-edge.desktop" "$ROOTFS/etc/skel/Desktop/microsoft-edge.desktop"
+install -D -m 0755 scripts/kramer-setup-apps "$ROOTFS/usr/local/bin/kramer-setup-apps"
+install -D -m 0755 scripts/kramer-apps-firstboot "$ROOTFS/usr/local/bin/kramer-apps-firstboot"
+install -D -m 0755 desktop/kramer-setup-apps.desktop "$ROOTFS/etc/skel/Desktop/kramer-setup-apps.desktop"
+install -D -m 0644 desktop/kramer-setup-apps.desktop "$ROOTFS/usr/share/applications/kramer-setup-apps.desktop"
+install -D -m 0644 desktop/kramer-apps-firstboot.desktop "$ROOTFS/etc/xdg/autostart/kramer-apps-firstboot.desktop"
+install -D -m 0644 applications/antigravity.desktop "$ROOTFS/usr/local/share/kramer/antigravity.desktop"
 install -D -m 0644 "desktop/About Kramer OS.txt" "$ROOTFS/etc/skel/Desktop/About Kramer OS.txt"
 mkdir -p "$ROOTFS/etc/skel/.config"
 printf '[KDE]\nLookAndFeelPackage=org.kde.breezedark.desktop\n' > "$ROOTFS/etc/skel/.config/kdeglobals"

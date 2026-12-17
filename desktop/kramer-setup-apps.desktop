@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Install Kramer Apps
+Comment=Download Microsoft Edge, ChatGPT, and Google Antigravity from official sources
+Exec=konsole -e /usr/local/bin/kramer-setup-apps
+Icon=system-software-install
+Terminal=false
+Type=Application
+Categories=System;Utility;

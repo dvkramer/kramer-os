@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Kramer Intelligence
 Comment=Kramer Intelligence web app
-Exec=microsoft-edge --app=https://kramerintel.vercel.app
+Exec=/usr/local/bin/kramer-intelligence
 Icon=kramer-intel
 Terminal=false
 Type=Application

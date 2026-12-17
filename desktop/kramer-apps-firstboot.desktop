@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Kramer OS companion apps setup
+OnlyShowIn=KDE;
+Exec=/usr/local/bin/kramer-apps-firstboot

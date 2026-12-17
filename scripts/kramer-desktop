@@ -1,8 +1,28 @@
 #!/bin/sh
+# Apply Kramer OS Plasma look-and-feel, wallpaper, and dynamic taskbar pins.
 flag="$HOME/.config/kramer-desktop-initialized"
-[ ! -e "$flag" ] || exit 0
+if [ "${1:-}" != "--refresh" ] && [ -e "$flag" ]; then
+    exit 0
+fi
+
 img=/usr/share/backgrounds/kramer-os.png
-launchers="applications:microsoft-edge.desktop,applications:kramer-intelligence.desktop,applications:antigravity.desktop,preferred://filemanager,applications:systemsettings.desktop"
+
+add_pin() {
+    pin="$1"
+    if [ -e "/usr/share/applications/$pin" ] || [ -e "$HOME/.local/share/applications/$pin" ]; then
+        launchers="${launchers:+$launchers,}applications:$pin"
+    fi
+}
+
+launchers=""
+add_pin "microsoft-edge.desktop"
+add_pin "kramer-intelligence.desktop"
+add_pin "antigravity.desktop"
+if [ ! -e "$HOME/.config/kramer-apps-done" ]; then
+    add_pin "kramer-setup-apps.desktop"
+fi
+launchers="${launchers:+$launchers,}preferred://filemanager"
+add_pin "systemsettings.desktop"
 
 qdbus_bin=""
 for candidate in qdbus6 qdbus-qt6 /usr/lib/qt6/bin/qdbus qdbus; do

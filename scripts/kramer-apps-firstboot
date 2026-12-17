@@ -1,0 +1,9 @@
+#!/bin/sh
+# Prompt once on first installed-system login to download companion apps.
+flag="$HOME/.config/kramer-apps-done"
+[ ! -e "$flag" ] || exit 0
+[ -d /rofs ] && exit 0
+[ "$(id -un)" = "kramer" ] && exit 0
+
+sleep 3
+exec konsole -e /usr/local/bin/kramer-setup-apps

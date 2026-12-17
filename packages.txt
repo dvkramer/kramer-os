@@ -1,5 +1,5 @@
-# Ubuntu packages and the two vendor debs used by build.sh.
-# Antigravity is installed separately from its vendor archive.
+# Pure Ubuntu archive package manifest for Kramer OS.
+# Proprietary companion apps are installed on-demand by kramer-setup-apps.
 3cpio
 7zip
 adduser
@@ -29,7 +29,6 @@ ca-certificates
 calamares
 calamares-data
 casper
-chatgpt
 cifs-utils
 coreutils
 coreutils-from-uutils
@@ -707,7 +706,6 @@ media-player-info
 media-types
 mesa-libgallium
 mesa-utils
-microsoft-edge-stable
 mokutil
 mount
 ncurses-base

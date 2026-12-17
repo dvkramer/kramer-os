@@ -1,6 +1,8 @@
 # Kramer OS 1.0
 
-Kramer OS is an Ubuntu 26.10 amd64 live desktop with KDE Plasma, Calamares, Microsoft Edge, ChatGPT, Antigravity and VMware guest tools. The live account is `kramer`.
+Kramer OS is an Ubuntu 26.10 amd64 live desktop with KDE Plasma, Calamares, and VMware guest tools. The live account is `kramer`.
+
+To keep the ISO freely redistributable, proprietary companion apps (Microsoft Edge, ChatGPT, Google Antigravity IDE, and the `agy` CLI) are **not** bundled in the ISO. After installing Kramer OS to disk, `kramer-apps-firstboot` automatically opens `kramer-setup-apps` on first login (or launch **Install Kramer Apps** from the desktop/application menu anytime) to download and install them directly from Microsoft, OpenAI, and Google.
 
 ## Build from a clean checkout
 
@@ -12,9 +14,9 @@ sudo ./build.sh
 sha256sum kramer-os-1.0.iso
 ```
 
-The script downloads Ubuntu Base, installs the packages in [packages.txt](packages.txt) and their dependencies, then installs the vendor applications. It applies the configuration in this checkout, builds BIOS and signed UEFI boot media, and writes `kramer-os-1.0.iso`. Use `sudo CLEAN=1 ./build.sh` to discard the generated root, ISO tree and download cache before rebuilding.
+The script downloads Ubuntu Base and installs the Ubuntu archive packages in [packages.txt](packages.txt) and their dependencies. It applies the configuration in this checkout, builds BIOS and signed UEFI boot media, and writes `kramer-os-1.0.iso`. Use `sudo CLEAN=1 ./build.sh` to discard the generated root, ISO tree and download cache before rebuilding.
 
-Ubuntu package versions can change. Vendor downloads warn and continue on version or SHA-256 drift (so newer Edge, ChatGPT or Antigravity builds do not break `build.sh`). A GitHub Actions workflow in [.github/workflows/build.yml](.github/workflows/build.yml) runs `verify/check-installer.py` on every push and builds/uploads `kramer-os-1.0.iso` on `main` pushes or manual dispatch.
+On Windows with WSL2 Ubuntu, run `build-wsl.bat` from PowerShell or Explorer. A GitHub Actions workflow in [.github/workflows/build.yml](.github/workflows/build.yml) runs `verify/check-installer.py` and shell syntax checks on every push and builds/uploads `kramer-os-1.0.iso` on `main` pushes or manual dispatch.
 
 ## Repair an existing build
 
