@@ -7,7 +7,7 @@ packages=(
     calamares pkexec polkitd rsync squashfs-tools locales
     dosfstools gdisk parted util-linux mount fdisk e2fsprogs btrfs-progs
     xfsprogs f2fs-tools ntfs-3g cryptsetup-bin cryptsetup-initramfs
-    passwd sudo systemd initramfs-tools sddm plasma-session-wayland
+    passwd sudo systemd initramfs-tools sddm plasma-workspace
     grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed
     shim-signed efibootmgr mokutil
 )

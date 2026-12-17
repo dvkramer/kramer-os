@@ -734,7 +734,6 @@ plasma-desktop
 plasma-discover
 plasma-nm
 plasma-pa
-plasma-session-wayland
 plasma-workspace
 plymouth
 plymouth-label
