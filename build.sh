@@ -53,7 +53,7 @@ ANTIGRAVITY_VERSION="2.41.2"
 # stops; set ANTIGRAVITY_SHA256="" to accept a different (newer) build.
 ANTIGRAVITY_SHA256="bc92064975789aae9fed305cc466351fc94b77a037eab8d7fd87d1111d75dd8e"
 ANTIGRAVITY_TARBALL="${ANTIGRAVITY_TARBALL:-}"
-ANTIGRAVITY_URL="${ANTIGRAVITY_URL:-}"
+ANTIGRAVITY_URL="${ANTIGRAVITY_URL:-https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.2-6477684595884032/linux-x64/Antigravity.tar.gz}"
 
 ESP_SIZE_MB=8          # FAT12 ESP, appended to the ISO as GPT partition 2
 ESP_LABEL=ESP
