@@ -871,8 +871,6 @@ xserver-xorg
 xserver-xorg-core
 xserver-xorg-input-all
 xserver-xorg-input-libinput
-xserver-xorg-video-all
-xserver-xorg-video-vmware
 xz-utils
 zlib1g
 zstd
