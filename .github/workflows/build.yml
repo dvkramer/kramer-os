@@ -2,7 +2,7 @@ name: Build Kramer OS
 
 on:
   push:
-    branches: [main, chatgpt]
+    branches: [main, chatgpt, gemini]
   pull_request:
     branches: [main]
   workflow_dispatch:

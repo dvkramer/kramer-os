@@ -204,7 +204,9 @@ install -D -m 0644 assets/antigravity.png "$ROOTFS/usr/share/icons/hicolor/256x2
 # ================================================================ stage d
 echo "=== [d] Kramer OS overlay ==="
 bash installer/stage.sh "$ROOTFS"
-install -D -m 0644 config/lightdm-gtk-greeter.conf "$ROOTFS/etc/lightdm/lightdm-gtk-greeter.conf"
+mkdir -p "$ROOTFS/usr/share/sddm/themes/breeze"
+printf '[General]\nbackground=/usr/share/backgrounds/kramer-os.png\ntype=image\n' \
+  > "$ROOTFS/usr/share/sddm/themes/breeze/theme.conf.user"
 # Identity (/etc/os-release is a symlink to /usr/lib/os-release)
 install -m 0644 config/os-release "$ROOTFS/usr/lib/os-release"
 cat > "$ROOTFS/etc/lsb-release" <<'EOF'
@@ -243,7 +245,8 @@ install -D -m 0644 assets/logo.png "$ROOTFS/usr/share/pixmaps/kramer-intel.png"
 install -D -m 0755 desktop/kramer-intelligence.desktop "$ROOTFS/etc/skel/Desktop/kramer-intelligence.desktop"
 install -D -m 0644 desktop/kramer-intelligence.desktop "$ROOTFS/usr/share/applications/kramer-intelligence.desktop"
 install -D -m 0644 "desktop/About Kramer OS.txt" "$ROOTFS/etc/skel/Desktop/About Kramer OS.txt"
-install -D -m 0644 desktop/xfce4-desktop.xml "$ROOTFS/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+mkdir -p "$ROOTFS/etc/skel/.config"
+printf '[KDE]\nLookAndFeelPackage=org.kde.breezedark.desktop\n' > "$ROOTFS/etc/skel/.config/kdeglobals"
 install -D -m 0644 desktop/kramer-wallpaper.desktop "$ROOTFS/etc/xdg/autostart/kramer-wallpaper.desktop"
 install -D -m 0755 scripts/kramer-desktop "$ROOTFS/usr/local/bin/kramer-desktop"
 echo 'en_US.UTF-8 UTF-8' > "$ROOTFS/etc/locale.gen"
@@ -254,7 +257,7 @@ mkdir -p "$ROOTFS/etc/netplan" "$ROOTFS/etc/NetworkManager/conf.d"
 printf '[main]\nplugins=keyfile\n' > "$ROOTFS/etc/NetworkManager/conf.d/90-kramer.conf"
 printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$ROOTFS/etc/netplan/01-network-manager-all.yaml"
 chmod 600 "$ROOTFS/etc/netplan/01-network-manager-all.yaml"
-run_in_rootfs systemctl enable NetworkManager.service lightdm.service systemd-resolved.service
+run_in_rootfs systemctl enable NetworkManager.service sddm.service systemd-resolved.service
 ln -sfn /lib/systemd/system/graphical.target "$ROOTFS/etc/systemd/system/default.target"
 run_in_rootfs apt-get clean
 rm -rf "$ROOTFS"/var/lib/apt/lists/*

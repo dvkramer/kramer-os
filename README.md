@@ -1,6 +1,6 @@
 # Kramer OS 1.0
 
-Kramer OS is an Ubuntu 26.10 amd64 live desktop with Xfce, Calamares, Microsoft Edge, ChatGPT, Antigravity and VMware guest tools. The live account is `kramer`.
+Kramer OS is an Ubuntu 26.10 amd64 live desktop with KDE Plasma, Calamares, Microsoft Edge, ChatGPT, Antigravity and VMware guest tools. The live account is `kramer`.
 
 ## Build from a clean checkout
 

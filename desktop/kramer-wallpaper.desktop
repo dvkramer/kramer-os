@@ -1,5 +1,5 @@
 [Desktop Entry]
 Type=Application
 Name=Kramer OS desktop defaults
-OnlyShowIn=XFCE;
+OnlyShowIn=KDE;
 Exec=/usr/local/bin/kramer-desktop

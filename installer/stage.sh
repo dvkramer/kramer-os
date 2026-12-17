@@ -11,5 +11,5 @@ for file in calamares/settings.conf calamares/modules/*.conf calamares/branding/
     install -D -m 0644 "$file" "$root/etc/$file"
 done
 install -D -m 0644 config/49-live-installer.rules "$root/etc/polkit-1/rules.d/49-live-installer.rules"
-install -D -m 0644 config/lightdm.conf "$root/etc/lightdm/lightdm.conf"
+install -D -m 0644 config/sddm.conf "$root/etc/sddm.conf"
 install -D -m 0755 desktop/install-kramer-os.desktop "$root/etc/skel/Desktop/install-kramer-os.desktop"

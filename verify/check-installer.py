@@ -73,6 +73,8 @@ def check_config(configs):
     layout = part.get("partitionLayout") or []
     check(any(entry.get("mountPoint") == "/" and entry.get("size") == "100%" for entry in layout),
           "partition.conf must define an explicit / partitionLayout entry")
+    check(configs["displaymanager"].get("displaymanagers") == ["sddm"],
+          "displaymanager.conf must configure sddm")
     return commands
 
 
@@ -91,14 +93,15 @@ def check_staging(commands):
         launcher = root / "etc/skel/Desktop/install-kramer-os.desktop"
         check(rule.read_bytes() == (ROOT / "config" / rule.name).read_bytes(), "Wrong live rule")
         check(launcher.stat().st_mode & 0o111, "Installer launcher is not executable")
-        lightdm = root / "etc/lightdm/lightdm.conf"
-        check("autologin-user=kramer" in lightdm.read_text().splitlines(), "Live login missing")
+        sddm = root / "etc/sddm.conf"
+        check("User=kramer" in sddm.read_text().splitlines(), "Live login missing")
         # Run just the sed expression on the fixture. Never execute arbitrary cleanup as root.
         sed = next(s for s in commands if s.startswith("sed -i '"))
-        subprocess.run(["sed", "-i", sed.split("'")[1], lightdm], check=True)
-        check(not any(line.startswith("autologin-") for line in lightdm.read_text().splitlines()),
+        subprocess.run(["sed", "-i", sed.split("'")[1], sddm], check=True)
+        lines = sddm.read_text().splitlines()
+        check(not any(line.startswith(("User=", "Session=")) for line in lines),
               "Autologin survived cleanup")
-        check("[Seat:*]" in lightdm.read_text(), "LightDM configuration damaged")
+        check("[Theme]" in lines, "SDDM configuration damaged")
 
 
 if __name__ == "__main__":

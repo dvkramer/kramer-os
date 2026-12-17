@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Install Kramer OS
 Comment=Install Kramer OS to this computer
-Exec=pkexec calamares
+Exec=sh -c 'xhost +SI:localuser:root >/dev/null 2>&1 || true; exec pkexec calamares'
 Icon=kramer-logo
 Terminal=false
 Type=Application

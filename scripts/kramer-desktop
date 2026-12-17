@@ -3,29 +3,16 @@ flag="$HOME/.config/kramer-desktop-initialized"
 [ ! -e "$flag" ] || exit 0
 img=/usr/share/backgrounds/kramer-os.png
 
-set_wallpaper() {
-    base="$1"
-    xfconf-query -c xfce4-desktop -p "${base}/last-image" -n -t string -s "$img" 2>/dev/null \
-        || xfconf-query -c xfce4-desktop -p "${base}/last-image" -s "$img"
-    xfconf-query -c xfce4-desktop -p "${base}/image-style" -n -t int -s 5 2>/dev/null \
-        || xfconf-query -c xfce4-desktop -p "${base}/image-style" -s 5
-}
-
 for attempt in $(seq 1 30); do
-    monitors=""
-    if command -v xrandr >/dev/null 2>&1; then
-        monitors=$(xrandr --listmonitors 2>/dev/null | awk 'NR>1 {print $NF}')
-    fi
-    bases=$(xfconf-query -c xfce4-desktop -l 2>/dev/null | sed -n 's|/workspace0/[^/]*$|/workspace0|p' | sort -u || true)
-    if [ -n "$monitors" ] || [ -n "$bases" ]; then
-        for mon in $monitors; do
-            set_wallpaper "/backdrop/screen0/monitor${mon}/workspace0"
-        done
-        for base in $bases; do
-            set_wallpaper "$base"
-        done
-        touch "$flag"
-        break
+    if command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+        if command -v plasma-apply-lookandfeel >/dev/null 2>&1; then
+            plasma-apply-lookandfeel --apply org.kde.breezedark.desktop >/dev/null 2>&1 || true
+        fi
+        if plasma-apply-wallpaperimage --fill-mode preserveAspectCrop "$img" >/dev/null 2>&1 \
+            || plasma-apply-wallpaperimage "$img" >/dev/null 2>&1; then
+            touch "$flag"
+            break
+        fi
     fi
     sleep 1
 done
