@@ -244,6 +244,7 @@ run_in_rootfs update-alternatives --set default.plymouth /usr/share/plymouth/the
 install -D -m 0644 assets/logo.png "$ROOTFS/usr/share/pixmaps/kramer-intel.png"
 install -D -m 0755 desktop/kramer-intelligence.desktop "$ROOTFS/etc/skel/Desktop/kramer-intelligence.desktop"
 install -D -m 0644 desktop/kramer-intelligence.desktop "$ROOTFS/usr/share/applications/kramer-intelligence.desktop"
+install -D -m 0755 "$ROOTFS/usr/share/applications/microsoft-edge.desktop" "$ROOTFS/etc/skel/Desktop/microsoft-edge.desktop"
 install -D -m 0644 "desktop/About Kramer OS.txt" "$ROOTFS/etc/skel/Desktop/About Kramer OS.txt"
 mkdir -p "$ROOTFS/etc/skel/.config"
 printf '[KDE]\nLookAndFeelPackage=org.kde.breezedark.desktop\n' > "$ROOTFS/etc/skel/.config/kdeglobals"

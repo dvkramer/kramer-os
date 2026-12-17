@@ -2,17 +2,60 @@
 flag="$HOME/.config/kramer-desktop-initialized"
 [ ! -e "$flag" ] || exit 0
 img=/usr/share/backgrounds/kramer-os.png
+launchers="applications:microsoft-edge.desktop,applications:kramer-intelligence.desktop,applications:antigravity.desktop,preferred://filemanager,applications:systemsettings.desktop"
 
+qdbus_bin=""
+for candidate in qdbus6 qdbus-qt6 /usr/lib/qt6/bin/qdbus qdbus; do
+    if command -v "$candidate" >/dev/null 2>&1; then
+        qdbus_bin="$candidate"
+        break
+    fi
+done
+
+theme_applied=0
 for attempt in $(seq 1 30); do
-    if command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
-        if command -v plasma-apply-lookandfeel >/dev/null 2>&1; then
-            plasma-apply-lookandfeel --apply org.kde.breezedark.desktop >/dev/null 2>&1 || true
+    if [ "$theme_applied" = "0" ] && command -v plasma-apply-lookandfeel >/dev/null 2>&1; then
+        if plasma-apply-lookandfeel --apply org.kde.breezedark.desktop >/dev/null 2>&1; then
+            theme_applied=1
         fi
+    fi
+
+    wallpaper_ok=0
+    if command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
         if plasma-apply-wallpaperimage --fill-mode preserveAspectCrop "$img" >/dev/null 2>&1 \
             || plasma-apply-wallpaperimage "$img" >/dev/null 2>&1; then
-            touch "$flag"
-            break
+            wallpaper_ok=1
         fi
+    fi
+
+    panel_ok=0
+    if [ -n "$qdbus_bin" ] && [ "$wallpaper_ok" = "1" ]; then
+        res="$("$qdbus_bin" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
+var updated = 0;
+panels().forEach(function(panel) {
+    panel.widgetIds.forEach(function(id) {
+        var w = panel.widgetById(id);
+        if (w && w.type === 'org.kde.plasma.icontasks') {
+            w.currentConfigGroup = ['General'];
+            w.writeConfig('launchers', '$launchers');
+            w.writeConfig('launchers', '$launchers');
+            w.reloadConfig();
+            updated = 1;
+        }
+    });
+});
+print(updated);
+" 2>/dev/null || true)"
+        case "$res" in
+            *1*) panel_ok=1 ;;
+        esac
+    elif [ "$wallpaper_ok" = "1" ]; then
+        panel_ok=1
+    fi
+
+    if [ "$wallpaper_ok" = "1" ] && [ "$panel_ok" = "1" ]; then
+        touch "$flag"
+        break
     fi
     sleep 1
 done
