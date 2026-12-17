@@ -8,13 +8,43 @@
           <property name="image-style" type="int" value="5"/>
         </property>
       </property>
+      <property name="monitordefault" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="last-image" type="string" value="/usr/share/backgrounds/kramer-os.png"/>
+          <property name="image-style" type="int" value="5"/>
+        </property>
+      </property>
       <property name="monitoreDP-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="last-image" type="string" value="/usr/share/backgrounds/kramer-os.png"/>
           <property name="image-style" type="int" value="5"/>
         </property>
       </property>
+      <property name="monitorVirtual1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="last-image" type="string" value="/usr/share/backgrounds/kramer-os.png"/>
+          <property name="image-style" type="int" value="5"/>
+        </property>
+      </property>
       <property name="monitorVirtual-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="last-image" type="string" value="/usr/share/backgrounds/kramer-os.png"/>
+          <property name="image-style" type="int" value="5"/>
+        </property>
+      </property>
+      <property name="monitorVGA-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="last-image" type="string" value="/usr/share/backgrounds/kramer-os.png"/>
+          <property name="image-style" type="int" value="5"/>
+        </property>
+      </property>
+      <property name="monitorHDMI-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="last-image" type="string" value="/usr/share/backgrounds/kramer-os.png"/>
+          <property name="image-style" type="int" value="5"/>
+        </property>
+      </property>
+      <property name="monitorDP-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="last-image" type="string" value="/usr/share/backgrounds/kramer-os.png"/>
           <property name="image-style" type="int" value="5"/>

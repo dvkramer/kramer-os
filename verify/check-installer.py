@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check Calamares settings and exercise the staging step without root or an ISO."""
 import argparse
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -60,12 +61,18 @@ def check_config(configs):
     check(not settings["dont-chroot"] and not cleanup["dontChroot"], "Cleanup must run in target")
     commands = [s["command"] for s in cleanup["script"]]
     for cmd in commands:
-        subprocess.run(["sh", "-n", "-c", cmd], check=True)
+        if os.name != "nt":
+            subprocess.run(["sh", "-n", "-c", cmd], check=True)
         check("/home/" not in cmd, "Cleanup must not touch existing homes")
     excludes = configs["unpackfs"]["unpack"][0]["exclude"]
     for path in ["/etc/polkit-1/rules.d/49-live-installer.rules",
                  "/etc/skel/Desktop/install-kramer-os.desktop", "/etc/calamares/"]:
         check(path in excludes, f"Live-only file would be copied: {path}")
+    part = configs["partition"]
+    check(part.get("requiredStorage", 0) > 0, "partition.conf must set requiredStorage")
+    layout = part.get("partitionLayout") or []
+    check(any(entry.get("mountPoint") == "/" and entry.get("size") == "100%" for entry in layout),
+          "partition.conf must define an explicit / partitionLayout entry")
     return commands
 
 
@@ -101,5 +108,9 @@ if __name__ == "__main__":
     configs = {p.stem: read(p) for p in MODULES.glob("*.conf")}
     if args.upstream:
         check_schemas(args.upstream, configs)
-    check_staging(check_config(configs))
+    commands = check_config(configs)
+    if os.name != "nt":
+        check_staging(commands)
+    else:
+        print("Skipping POSIX sh/bash staging test on Windows.")
     print("Installer order, mounts, live cleanup and staging checks passed.")

@@ -703,11 +703,8 @@ linux-firmware-qualcomm-graphics
 linux-firmware-qualcomm-misc
 linux-firmware-qualcomm-wireless
 linux-firmware-realtek
-linux-image-7.3.0-15-generic
+linux-generic
 linux-image-generic
-linux-main-modules-v4l2loopback-7.3.0-15-generic
-linux-main-modules-zfs-7.3.0-15-generic
-linux-modules-7.3.0-15-generic
 localechooser-data
 locales
 login

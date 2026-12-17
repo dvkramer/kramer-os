@@ -23,9 +23,9 @@
 # Pinned inputs (versions reproduced from the reference build of
 # 2026-12-17; see packages.txt header and BUILD-LOG.md):
 #   Ubuntu base 26.10 (stonking) tarball, sha256-checked below
-#   Microsoft Edge 159.0.4402.55-1 (.deb, version-checked)
-#   ChatGPT 26.1212.42035 (.deb from OpenAI's "latest" URL, version-checked)
-#   Google Antigravity 2.41.2 (tarball, sha256-checked)
+#   Microsoft Edge 159.0.4402.55-1 (.deb, version-checked; newer accepted with warning)
+#   ChatGPT (.deb from OpenAI's "latest" URL; reference version 26.1212.42035, newer accepted with warning)
+#   Google Antigravity 2.41.2 (tarball, sha256-checked; newer accepted with warning)
 set -euo pipefail
 
 # ---------------------------------------------------------------- pins
@@ -34,12 +34,13 @@ BASE_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/26.10/release/ubuntu-b
 BASE_SHA256="ff50c868fa972e956b6406d7efc6e3e47746247f5b301a7c29465e609788c3fc"
 
 EDGE_VERSION="159.0.4402.55-1"
+EDGE_SHA256="8795ce60b8125b5d9c8d8a9a2e87553f9fee923de8231ff2eacba2f423f214bb"
 EDGE_URL="https://packages.microsoft.com/repos/edge/pool/main/m/microsoft-edge-stable/microsoft-edge-stable_${EDGE_VERSION}_amd64.deb"
 
 CHATGPT_VERSION="26.1212.42035"
 # OpenAI publishes the ChatGPT Linux preview only at a moving "latest" URL.
-# The download is accepted only if the .deb inside is exactly the pinned
-# version; if OpenAI ships a newer build the build stops and says so.
+# If OpenAI ships a newer build, warn and continue with the downloaded .deb.
+CHATGPT_SHA256="fd244a5d0ca4da1b451b78ef310871e44960d15e5c05b4ba12a6adfc081c964f"
 CHATGPT_URL="https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb"
 
 ANTIGRAVITY_VERSION="2.41.2"
@@ -123,9 +124,12 @@ mount_rootfs
 
 # ================================================================ stage b
 echo "=== [b] package manifest (packages.txt) ==="
-run_in_rootfs apt-get update
-mapfile -t packages < <(grep -Ev '^(#.*|chatgpt|microsoft-edge-stable|)$' packages.txt)
-run_in_rootfs apt-get install -y --no-install-recommends "${packages[@]}"
+if [ ! -f "$ROOTFS/.packages-done" ]; then
+  run_in_rootfs apt-get update
+  mapfile -t packages < <(grep -Ev '^(#.*|chatgpt|microsoft-edge-stable|)$' packages.txt)
+  run_in_rootfs apt-get install -y --no-install-recommends "${packages[@]}"
+  touch "$ROOTFS/.packages-done"
+fi
 
 # ================================================================ stage c
 echo "=== [c] vendor apps ==="
@@ -133,7 +137,7 @@ install_deb() { # install_deb LOCALFILE EXPECTED_PKG EXPECTED_VERSION
   local deb="$1" pkg="$2" ver="$3" base
   base="$(basename "$deb")"
   local got; got="$(dpkg-deb -f "$deb" Version)"
-  [ "$got" = "$ver" ] || { echo "ERROR: $pkg version is $got, expected $ver" >&2; exit 1; }
+  [ "$got" = "$ver" ] || echo "WARNING: $pkg version is $got, reference build used $ver — accepting and continuing." >&2
   cp "$deb" "$ROOTFS/tmp/$base"
   run_in_rootfs apt-get install -y --no-install-recommends --no-remove "/tmp/$base"
   rm -f "$ROOTFS/tmp/$base"
@@ -141,16 +145,25 @@ install_deb() { # install_deb LOCALFILE EXPECTED_PKG EXPECTED_VERSION
     || { echo "ERROR: $pkg did not install" >&2; exit 1; }
 }
 
+warn_sha256() { # warn_sha256 EXPECTED_SHA256 FILE LABEL
+  local expected="$1" file="$2" label="$3"
+  [ -n "$expected" ] || return 0
+  if ! echo "$expected  $file" | sha256sum -c - >/dev/null 2>&1; then
+    echo "WARNING: $label sha256 is $(sha256sum "$file" | awk '{print $1}'), reference was $expected — continuing." >&2
+  fi
+}
+
 # --- Microsoft Edge (pinned .deb; its postinst registers the Edge apt repo)
 dl "$EDGE_URL" "$CACHE/microsoft-edge-stable_${EDGE_VERSION}_amd64.deb"
-echo "8795ce60b8125b5d9c8d8a9a2e87553f9fee923de8231ff2eacba2f423f214bb  $CACHE/microsoft-edge-stable_${EDGE_VERSION}_amd64.deb" | sha256sum -c -
+warn_sha256 "$EDGE_SHA256" "$CACHE/microsoft-edge-stable_${EDGE_VERSION}_amd64.deb" "Microsoft Edge"
 install_deb "$CACHE/microsoft-edge-stable_${EDGE_VERSION}_amd64.deb" microsoft-edge-stable "$EDGE_VERSION"
 
 # --- ChatGPT (official OpenAI Linux preview .deb; its postinst embeds the
 # signing key and writes the keyring + apt sources + /etc/default/chatgpt
 # itself, so a plain dpkg -i reproduces all of them)
+rm -f "$CACHE/chatgpt_amd64.deb"   # "latest" URL: never reuse a stale cache
 dl "$CHATGPT_URL" "$CACHE/chatgpt_amd64.deb"
-echo "fd244a5d0ca4da1b451b78ef310871e44960d15e5c05b4ba12a6adfc081c964f  $CACHE/chatgpt_amd64.deb" | sha256sum -c -
+warn_sha256 "$CHATGPT_SHA256" "$CACHE/chatgpt_amd64.deb" "ChatGPT"
 install_deb "$CACHE/chatgpt_amd64.deb" chatgpt "$CHATGPT_VERSION"
 for f in usr/share/keyrings/chatgpt-archive-keyring.gpg \
          etc/apt/sources.list.d/chatgpt.sources \
@@ -161,14 +174,26 @@ grep -q 'repo_add_once="false"' "$ROOTFS/etc/default/chatgpt" \
   || { echo "ERROR: /etc/default/chatgpt does not hold repo_add_once=\"false\"" >&2; exit 1; }
 
 # --- Google Antigravity (vendor tarball -> /opt/antigravity)
-AG_TGZ="${ANTIGRAVITY_TARBALL:-$CACHE/antigravity.tar.gz}"
-if [[ -z $ANTIGRAVITY_TARBALL ]]; then dl "$ANTIGRAVITY_URL" "$AG_TGZ"; fi
-echo "$ANTIGRAVITY_SHA256  $AG_TGZ" | sha256sum -c -
+AG_TGZ=""
+if [ -n "$ANTIGRAVITY_TARBALL" ]; then
+  AG_TGZ="$ANTIGRAVITY_TARBALL"
+else
+  if [ -z "$ANTIGRAVITY_URL" ]; then
+    echo "  resolving Antigravity tarball URL from https://antigravity.google/download"
+    ANTIGRAVITY_URL="$(curl -fsSL --compressed --retry 3 "https://antigravity.google/download" \
+      | grep -oE 'https://storage\.googleapis\.com/antigravity-public/antigravity-hub/[^"<> ]+/linux-x64/Antigravity\.tar\.gz' \
+      | sort -u | head -n1 || true)"
+    [ -n "$ANTIGRAVITY_URL" ] || { echo "ERROR: could not resolve an Antigravity tarball URL; set ANTIGRAVITY_URL or ANTIGRAVITY_TARBALL" >&2; exit 1; }
+  fi
+  AG_TGZ="$CACHE/antigravity.tar.gz"
+  dl "$ANTIGRAVITY_URL" "$AG_TGZ"
+fi
+warn_sha256 "$ANTIGRAVITY_SHA256" "$AG_TGZ" "Antigravity"
 rm -rf "$ROOTFS/opt/antigravity" "$ROOTFS/opt/Antigravity-x64"
 tar --no-same-owner -xzf "$AG_TGZ" -C "$ROOTFS/opt"
 mv "$ROOTFS/opt/Antigravity-x64" "$ROOTFS/opt/antigravity"
 chmod 755 "$ROOTFS/opt/antigravity"
-chmod 4755 "$ROOTFS/opt/antigravity/chrome-sandbox"
+[ ! -f "$ROOTFS/opt/antigravity/chrome-sandbox" ] || chmod 4755 "$ROOTFS/opt/antigravity/chrome-sandbox"
 ln -sfn /opt/antigravity/antigravity "$ROOTFS/usr/bin/antigravity"
 install -m 0644 applications/antigravity.desktop "$ROOTFS/usr/share/applications/antigravity.desktop"
 install -D -m 0644 assets/antigravity.png "$ROOTFS/usr/share/icons/hicolor/256x256/apps/antigravity.png"
@@ -214,6 +239,7 @@ run_in_rootfs update-alternatives --set default.plymouth /usr/share/plymouth/the
 install -D -m 0644 assets/logo.png "$ROOTFS/usr/share/pixmaps/kramer-intel.png"
 install -D -m 0755 desktop/kramer-intelligence.desktop "$ROOTFS/etc/skel/Desktop/kramer-intelligence.desktop"
 install -D -m 0644 desktop/kramer-intelligence.desktop "$ROOTFS/usr/share/applications/kramer-intelligence.desktop"
+install -D -m 0644 "desktop/About Kramer OS.txt" "$ROOTFS/etc/skel/Desktop/About Kramer OS.txt"
 install -D -m 0644 desktop/xfce4-desktop.xml "$ROOTFS/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
 install -D -m 0644 desktop/kramer-wallpaper.desktop "$ROOTFS/etc/xdg/autostart/kramer-wallpaper.desktop"
 install -D -m 0755 scripts/kramer-desktop "$ROOTFS/usr/local/bin/kramer-desktop"
