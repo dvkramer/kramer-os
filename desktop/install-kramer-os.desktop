@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Install Kramer OS
+Comment=Install Kramer OS to this computer
+Exec=pkexec calamares
+Icon=kramer-logo
+Terminal=false
+Type=Application
+Categories=System;

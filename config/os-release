@@ -1,0 +1,11 @@
+PRETTY_NAME="Kramer OS 1.0"
+NAME="Kramer OS"
+VERSION_ID="1.0"
+VERSION="1.0"
+VERSION_CODENAME=kramer
+ID=krameros
+ID_LIKE="ubuntu debian"
+HOME_URL="https://kramer.os/"
+SUPPORT_URL="https://kramer.os/support"
+BUG_REPORT_URL="https://kramer.os/bugs"
+UBUNTU_CODENAME=stonking

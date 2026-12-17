@@ -1,0 +1,7 @@
+polkit.addRule(function(action, subject) {
+    if (subject.user == "kramer" &&
+        (action.id == "org.freedesktop.policykit.exec" ||
+         action.id == "com.github.calamares.calamares.pkexec.run")) {
+        return polkit.Result.YES;
+    }
+});

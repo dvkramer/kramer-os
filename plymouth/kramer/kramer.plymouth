@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Kramer
+Description=Kramer OS boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/kramer
+ScriptFile=/usr/share/plymouth/themes/kramer/kramer.script

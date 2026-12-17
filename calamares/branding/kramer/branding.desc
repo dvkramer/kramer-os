@@ -1,0 +1,26 @@
+---
+componentName: kramer
+strings:
+    productName:         "Kramer OS"
+    shortProductName:    "Kramer OS"
+    version:             "1.0"
+    shortVersion:        "1.0"
+    versionedName:       "Kramer OS 1.0"
+    shortVersionedName:  "Kramer OS 1.0"
+    bootloaderEntryName: "Kramer OS"
+    productUrl:          ""
+    supportUrl:          ""
+    knownIssuesUrl:      ""
+    releaseNotesUrl:     ""
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "welcome.png"
+slideshow:
+    - "welcome.png"
+slideshowAPI:            1
+style:
+   sidebarBackground:    "#131726"
+   sidebarText:          "#FFFFFF"
+   sidebarTextSelect:    "#FFFFFF"
+   sidebarTextHighlight: "#2A3350"
