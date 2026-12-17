@@ -1,126 +1,309 @@
-#!/bin/bash
-# On-demand installer for proprietary companion apps (Microsoft Edge, ChatGPT,
-# Google Antigravity IDE + agy CLI) downloaded directly from official vendor
-# sources rather than bundled in the Kramer OS ISO.
-set -euo pipefail
+#!/usr/bin/env python3
+"""Graphical companion app setup for Kramer OS."""
 
-TMPDIR_WORK=""
-cleanup() {
-  local rc=$?
-  [ -n "$TMPDIR_WORK" ] && rm -rf "$TMPDIR_WORK"
-  if [ "$rc" -ne 0 ] && [ -t 0 ]; then
-    echo ""
-    echo "Companion app setup did not finish (exit code $rc)."
-    read -rp "Press Enter to close (you can re-run 'Install Kramer Apps' anytime)..." _ || true
-  fi
-}
-trap cleanup EXIT
+import os
+import shutil
+import subprocess
+import threading
+import urllib.request
+from pathlib import Path
 
-wait_for_network() {
-  while ! curl -fsSI --max-time 5 https://packages.microsoft.com/keys/microsoft.asc >/dev/null 2>&1; do
-    echo "No internet connection detected."
-    echo "Please connect to Wi-Fi or Ethernet, then press Enter to retry (or Ctrl+C to skip)."
-    if [ -t 0 ]; then
-      read -rp "> " _
-    else
-      exit 1
-    fi
-  done
-}
+import gi
 
-install_edge() {
-  echo "=== [1/3] Installing Microsoft Edge ==="
-  curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
-    | gpg --dearmor \
-    | sudo tee /usr/share/keyrings/microsoft-edge.gpg >/dev/null
-  sudo chmod 644 /usr/share/keyrings/microsoft-edge.gpg
-  printf 'deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-edge.gpg] https://packages.microsoft.com/repos/edge stable main\n' \
-    | sudo tee /etc/apt/sources.list.d/microsoft-edge.list >/dev/null
-  sudo apt-get update
-  sudo apt-get install -y microsoft-edge-stable
+gi.require_version("Gtk", "3.0")
+from gi.repository import GdkPixbuf, GLib, Gtk  # noqa: E402
 
-  if [ -f /usr/share/applications/microsoft-edge.desktop ]; then
-    if [ -d "$HOME/Desktop" ]; then
-      install -D -m 0755 /usr/share/applications/microsoft-edge.desktop "$HOME/Desktop/microsoft-edge.desktop"
-    fi
-    sudo install -D -m 0755 /usr/share/applications/microsoft-edge.desktop /etc/skel/Desktop/microsoft-edge.desktop
-  fi
-}
+WORKER = "/usr/local/bin/kramer-setup-apps-worker"
+LOGO_PATH = "/usr/share/pixmaps/kramer-logo.png"
+DESKTOP_DIR = Path.home() / "Desktop"
+CONFIG_DIR = Path.home() / ".config"
+DONE_FLAG = CONFIG_DIR / "kramer-apps-done"
 
-install_chatgpt() {
-  echo "=== [2/3] Installing ChatGPT ==="
-  local deb="$TMPDIR_WORK/chatgpt_amd64.deb"
-  curl -fL --retry 3 -o "$deb" \
-    https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb
-  sudo apt-get install -y "$deb"
-}
+APPS = [
+    ("edge", "Microsoft Edge", "Browser & Kramer Intelligence web apps", "/usr/bin/microsoft-edge"),
+    ("chatgpt", "ChatGPT", "OpenAI desktop app via official APT repo", "/usr/bin/chatgpt"),
+    ("antigravity", "Google Antigravity + agy CLI", "IDE & agent CLI downloaded from Google", "/usr/bin/antigravity"),
+]
 
-install_antigravity() {
-  echo "=== [3/3] Installing Google Antigravity IDE + agy CLI ==="
-  local html url tgz extract_dir src_dir icon_src desktop_src
-  html="$(curl -fsSL --compressed --retry 3 'https://antigravity.google/download/?os=linux')"
-  url="$(printf '%s\n' "$html" \
-    | grep -oE 'https://storage\.googleapis\.com/antigravity-public/antigravity-hub/[^"<> ]+/linux-x64/Antigravity\.tar\.gz' \
-    | sort -u | head -n1 || true)"
-  [ -n "$url" ] || { echo "ERROR: Could not resolve Antigravity download URL." >&2; return 1; }
 
-  tgz="$TMPDIR_WORK/Antigravity.tar.gz"
-  extract_dir="$TMPDIR_WORK/ag"
-  mkdir -p "$extract_dir"
-  curl -fL --retry 3 -o "$tgz" "$url"
-  tar --no-same-owner -xzf "$tgz" -C "$extract_dir"
-  src_dir="$(find "$extract_dir" -mindepth 1 -maxdepth 1 -type d | head -n1)"
-  [ -n "$src_dir" ] || { echo "ERROR: Unexpected Antigravity archive layout." >&2; return 1; }
+class SetupWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Kramer OS Setup")
+        self.set_default_size(520, -1)
+        self.set_resizable(False)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        if Path(LOGO_PATH).is_file():
+            try:
+                self.set_icon_from_file(LOGO_PATH)
+            except GLib.Error:
+                pass
 
-  sudo rm -rf /opt/antigravity
-  sudo mv "$src_dir" /opt/antigravity
-  sudo chmod 755 /opt/antigravity
-  [ ! -f /opt/antigravity/chrome-sandbox ] || sudo chmod 4755 /opt/antigravity/chrome-sandbox
-  sudo ln -sfn /opt/antigravity/antigravity /usr/bin/antigravity
+        settings = Gtk.Settings.get_default()
+        if settings:
+            settings.set_property("gtk-application-prefer-dark-theme", True)
 
-  icon_src="$(find /opt/antigravity -maxdepth 4 -iname '*antigravity*.png' | head -n1 || true)"
-  desktop_src="/usr/local/share/kramer/antigravity.desktop"
-  if [ -f "$desktop_src" ]; then
-    if [ -n "$icon_src" ]; then
-      sudo install -D -m 0644 "$icon_src" /usr/share/icons/hicolor/256x256/apps/antigravity.png
-      sudo install -D -m 0644 "$desktop_src" /usr/share/applications/antigravity.desktop
-    else
-      sed 's/^Icon=antigravity$/Icon=applications-development/' "$desktop_src" \
-        | sudo tee /usr/share/applications/antigravity.desktop >/dev/null
-      sudo chmod 644 /usr/share/applications/antigravity.desktop
-    fi
-  fi
-  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-    sudo gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
-  fi
+        self.checks = {}
+        self.status_badges = {}
+        self._running = False
 
-  echo "Installing agy CLI to /usr/local/bin..."
-  curl -fsSL https://antigravity.google/cli/install.sh | sudo bash -s -- --dir /usr/local/bin
-}
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        outer.set_border_width(20)
+        self.add(outer)
 
-echo "Kramer OS Companion Apps Setup"
-echo "This downloads Microsoft Edge, ChatGPT, and Google Antigravity from official vendor sources."
-echo ""
+        # Header
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        if Path(LOGO_PATH).is_file():
+            try:
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(LOGO_PATH, 48, 48, True)
+                header.pack_start(Gtk.Image.new_from_pixbuf(pix), False, False, 0)
+            except GLib.Error:
+                pass
 
-wait_for_network
-sudo -v
-TMPDIR_WORK="$(mktemp -d)"
+        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        title = Gtk.Label()
+        title.set_markup("<span size='x-large' weight='bold'>Install Companion Apps</span>")
+        title.set_xalign(0)
+        subtitle = Gtk.Label(
+            label="Downloads selected apps directly from Microsoft, OpenAI, and Google."
+        )
+        subtitle.set_xalign(0)
+        subtitle.set_line_wrap(True)
+        title_box.pack_start(title, False, False, 0)
+        title_box.pack_start(subtitle, False, False, 0)
+        header.pack_start(title_box, True, True, 0)
+        outer.pack_start(header, False, False, 0)
 
-install_edge
-install_chatgpt
-install_antigravity
+        # App selection list
+        list_frame = Gtk.Frame()
+        list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        list_box.set_border_width(12)
+        list_frame.add(list_box)
 
-mkdir -p "$HOME/.config"
-touch "$HOME/.config/kramer-apps-done"
-rm -f "$HOME/Desktop/kramer-setup-apps.desktop"
+        for key, name, desc, binary in APPS:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            installed = shutil.which(Path(binary).name) is not None or Path(binary).exists()
+            if key == "antigravity":
+                installed = installed and Path("/usr/local/bin/agy").exists()
 
-if command -v kbuildsycoca6 >/dev/null 2>&1; then
-  kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
-fi
-/usr/local/bin/kramer-desktop --refresh >/dev/null 2>&1 || true
+            cb = Gtk.CheckButton()
+            cb.set_active(not installed)
+            cb.connect("toggled", self._on_toggle)
+            self.checks[key] = cb
 
-echo ""
-echo "Done! Microsoft Edge, ChatGPT, and Google Antigravity (plus agy CLI) are installed."
-if [ -t 0 ]; then
-  read -rp "Press Enter to close..." _ || true
-fi
+            text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            name_lbl = Gtk.Label()
+            name_lbl.set_markup(f"<b>{GLib.markup_escape_text(name)}</b>")
+            name_lbl.set_xalign(0)
+            desc_lbl = Gtk.Label(label=desc)
+            desc_lbl.set_xalign(0)
+            desc_lbl.get_style_context().add_class("dim-label")
+            text_box.pack_start(name_lbl, False, False, 0)
+            text_box.pack_start(desc_lbl, False, False, 0)
+
+            badge = Gtk.Label(label="Installed" if installed else "")
+            badge.set_xalign(1)
+            self.status_badges[key] = badge
+
+            row.pack_start(cb, False, False, 0)
+            row.pack_start(text_box, True, True, 0)
+            row.pack_end(badge, False, False, 0)
+            list_box.pack_start(row, False, False, 0)
+
+        outer.pack_start(list_frame, False, False, 0)
+
+        # Progress & status
+        self.status_label = Gtk.Label(label="Ready to install.")
+        self.status_label.set_xalign(0)
+        self.status_label.set_line_wrap(True)
+        self.progress = Gtk.ProgressBar()
+        self.progress.set_fraction(0.0)
+        outer.pack_start(self.status_label, False, False, 0)
+        outer.pack_start(self.progress, False, False, 0)
+
+        # Collapsible details log
+        self.expander = Gtk.Expander(label="Details")
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_min_content_height(150)
+        scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self.log_view = Gtk.TextView()
+        self.log_view.set_editable(False)
+        self.log_view.set_monospace(True)
+        self.log_buf = self.log_view.get_buffer()
+        scroller.add(self.log_view)
+        self.expander.add(scroller)
+        outer.pack_start(self.expander, True, True, 0)
+
+        # Footer controls
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.dont_show = Gtk.CheckButton(label="Don't ask at startup")
+        footer.pack_start(self.dont_show, False, False, 0)
+
+        self.install_btn = Gtk.Button(label="Install Selected")
+        self.install_btn.get_style_context().add_class("suggested-action")
+        self.install_btn.connect("clicked", self._on_install)
+
+        self.close_btn = Gtk.Button(label="Later")
+        self.close_btn.connect("clicked", self._on_close)
+
+        footer.pack_end(self.install_btn, False, False, 0)
+        footer.pack_end(self.close_btn, False, False, 0)
+        outer.pack_start(footer, False, False, 0)
+
+        self._on_toggle()
+        self.connect("delete-event", self._on_delete)
+
+    def _selected_apps(self):
+        return [key for key, _, _, _ in APPS if self.checks[key].get_active()]
+
+    def _on_toggle(self, *_):
+        if not self._running:
+            self.install_btn.set_sensitive(bool(self._selected_apps()))
+
+    def _append_log(self, text):
+        end = self.log_buf.get_end_iter()
+        self.log_buf.insert(end, text + "\n")
+        mark = self.log_buf.create_mark(None, self.log_buf.get_end_iter(), False)
+        self.log_view.scroll_to_mark(mark, 0.0, True, 0.0, 1.0)
+
+    def _set_busy(self, busy):
+        self._running = busy
+        for cb in self.checks.values():
+            cb.set_sensitive(not busy)
+        self.close_btn.set_sensitive(not busy)
+        self.dont_show.set_sensitive(not busy)
+        self.install_btn.set_sensitive(not busy and bool(self._selected_apps()))
+
+    def _on_delete(self, *_):
+        if self._running:
+            return True
+        self._persist_skip_if_requested()
+        Gtk.main_quit()
+        return False
+
+    def _on_close(self, *_):
+        if not self._running:
+            self._persist_skip_if_requested()
+            Gtk.main_quit()
+
+    def _persist_skip_if_requested(self):
+        if self.dont_show.get_active():
+            CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            DONE_FLAG.touch()
+
+    def _on_install(self, *_):
+        selected = self._selected_apps()
+        if not selected or self._running:
+            return
+        self._set_busy(True)
+        self.progress.set_fraction(0.0)
+        self.status_label.set_text("Checking internet connection...")
+        threading.Thread(target=self._run_worker, args=(selected,), daemon=True).start()
+
+    def _wait_for_network(self):
+        if shutil.which("nm-online"):
+            subprocess.run(["nm-online", "-q", "-t", "20"], check=False)
+        for url in ("https://packages.microsoft.com/keys/microsoft.asc", "https://archive.ubuntu.com"):
+            try:
+                req = urllib.request.Request(url, method="HEAD")
+                with urllib.request.urlopen(req, timeout=6):
+                    return True
+            except Exception:
+                continue
+        return False
+
+    def _run_worker(self, selected):
+        if not self._wait_for_network():
+            GLib.idle_add(
+                self._finish_run,
+                selected,
+                {},
+                1,
+                "No internet connection detected. Connect to Wi-Fi or Ethernet and try again.",
+            )
+            return
+
+        GLib.idle_add(self.status_label.set_text, "Waiting for administrator authorization...")
+        proc = subprocess.Popen(
+            ["pkexec", WORKER, *selected],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        results = {}
+        assert proc.stdout is not None
+        for raw_line in proc.stdout:
+            line = raw_line.rstrip("\r\n")
+            if line.startswith("PROGRESS:"):
+                try:
+                    pct = max(0, min(100, int(line.split(":", 1)[1])))
+                    GLib.idle_add(self.progress.set_fraction, pct / 100.0)
+                except ValueError:
+                    pass
+            elif line.startswith("STATUS:"):
+                msg = line.split(":", 1)[1]
+                GLib.idle_add(self.status_label.set_text, msg)
+                GLib.idle_add(self._append_log, f"==> {msg}")
+            elif line.startswith("RESULT:"):
+                parts = line.split(":", 2)
+                if len(parts) == 3:
+                    results[parts[1]] = parts[2]
+            else:
+                GLib.idle_add(self._append_log, line)
+
+        rc = proc.wait()
+        GLib.idle_add(self._finish_run, selected, results, rc, "")
+
+    def _finish_run(self, selected, results, rc, custom_error):
+        self._set_busy(False)
+        if custom_error:
+            self.status_label.set_text(custom_error)
+            self.install_btn.set_label("Retry")
+            return
+
+        if rc in (126, 127) and not results:
+            self.status_label.set_text("Authorization canceled.")
+            return
+
+        ok_apps = [k for k, v in results.items() if v == "ok"]
+        fail_apps = [k for k in selected if results.get(k) != "ok"]
+
+        for key in ok_apps:
+            self.status_badges[key].set_text("Installed")
+            self.checks[key].set_active(False)
+
+        for key in fail_apps:
+            self.status_badges[key].set_text("Failed")
+
+        # Refresh user desktop entries and KDE Plasma panel pins
+        edge_desktop = Path("/usr/share/applications/microsoft-edge.desktop")
+        if "edge" in ok_apps and edge_desktop.is_file() and DESKTOP_DIR.is_dir():
+            dest = DESKTOP_DIR / "microsoft-edge.desktop"
+            shutil.copy2(edge_desktop, dest)
+            os.chmod(dest, 0o755)
+
+        if ok_apps:
+            CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            if not fail_apps:
+                DONE_FLAG.touch()
+                setup_shortcut = DESKTOP_DIR / "kramer-setup-apps.desktop"
+                if setup_shortcut.exists():
+                    setup_shortcut.unlink()
+            if shutil.which("kbuildsycoca6"):
+                subprocess.Popen(["kbuildsycoca6", "--noincremental"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen(["/usr/local/bin/kramer-desktop", "--refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        if not fail_apps and ok_apps:
+            self.progress.set_fraction(1.0)
+            self.status_label.set_text("All selected companion apps are installed.")
+            self.close_btn.set_label("Done")
+        else:
+            self.expander.set_expanded(True)
+            self.install_btn.set_label("Retry Failed")
+            self.status_label.set_text("Some items failed. Review Details above and retry.")
+
+
+if __name__ == "__main__":
+    win = SetupWindow()
+    win.show_all()
+    Gtk.main()

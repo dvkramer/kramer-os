@@ -1,0 +1,156 @@
+#!/bin/bash
+# Privileged worker invoked via pkexec by kramer-setup-apps.
+# Installs selected proprietary apps directly from official vendor sources
+# and emits structured progress lines on stdout for the GUI.
+set -uo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+TMPDIR_WORK=""
+APT_UPDATED=0
+
+cleanup() {
+  [ -n "$TMPDIR_WORK" ] && rm -rf "$TMPDIR_WORK"
+}
+trap cleanup EXIT
+
+emit() {
+  printf '%s\n' "$1"
+}
+
+ensure_apt_lists() {
+  if [ "$APT_UPDATED" -eq 0 ] || [ -z "$(find /var/lib/apt/lists -maxdepth 1 -type f 2>/dev/null | head -n1)" ]; then
+    emit "STATUS:Updating package lists..."
+    apt-get update || return 1
+    APT_UPDATED=1
+  fi
+}
+
+install_edge() {
+  emit "STATUS:Adding Microsoft Edge repository..."
+  curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
+    | gpg --dearmor --yes -o /usr/share/keyrings/microsoft-edge.gpg || return 1
+  chmod 644 /usr/share/keyrings/microsoft-edge.gpg || return 1
+  printf 'deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-edge.gpg] https://packages.microsoft.com/repos/edge stable main\n' \
+    > /etc/apt/sources.list.d/microsoft-edge.list || return 1
+
+  APT_UPDATED=0
+  ensure_apt_lists || return 1
+  emit "STATUS:Installing Microsoft Edge..."
+  apt-get install -y --no-install-recommends microsoft-edge-stable || return 1
+
+  if [ -f /usr/share/applications/microsoft-edge.desktop ]; then
+    install -D -m 0755 /usr/share/applications/microsoft-edge.desktop /etc/skel/Desktop/microsoft-edge.desktop || return 1
+  fi
+}
+
+install_chatgpt() {
+  ensure_apt_lists || return 1
+  emit "STATUS:Downloading ChatGPT..."
+  local deb="$TMPDIR_WORK/chatgpt_amd64.deb"
+  curl -fL --retry 3 -o "$deb" \
+    https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb || return 1
+  emit "STATUS:Installing ChatGPT..."
+  apt-get install -y --no-install-recommends "$deb" || return 1
+}
+
+install_antigravity() {
+  emit "STATUS:Resolving Google Antigravity download..."
+  local html url tgz extract_dir src_dir icon_src desktop_src ag_home
+  html="$(curl -fsSL --compressed --retry 3 'https://antigravity.google/download/?os=linux')" || return 1
+  url="$(printf '%s\n' "$html" \
+    | grep -oE 'https://storage\.googleapis\.com/antigravity-public/antigravity-hub/[^"<> ]+/linux-x64/Antigravity\.tar\.gz' \
+    | sort -u | head -n1 || true)"
+  [ -n "$url" ] || { echo "ERROR: Could not resolve Antigravity download URL." >&2; return 1; }
+
+  tgz="$TMPDIR_WORK/Antigravity.tar.gz"
+  extract_dir="$TMPDIR_WORK/ag"
+  ag_home="$TMPDIR_WORK/ag-home"
+  mkdir -p "$extract_dir" "$ag_home" || return 1
+  emit "STATUS:Downloading Google Antigravity..."
+  curl -fL --retry 3 -o "$tgz" "$url" || return 1
+
+  emit "STATUS:Installing Google Antigravity IDE..."
+  tar --no-same-owner -xzf "$tgz" -C "$extract_dir" || return 1
+  src_dir="$(find "$extract_dir" -mindepth 1 -maxdepth 1 -type d | head -n1)"
+  [ -n "$src_dir" ] || { echo "ERROR: Unexpected Antigravity archive layout." >&2; return 1; }
+
+  rm -rf /opt/antigravity || return 1
+  mv "$src_dir" /opt/antigravity || return 1
+  chmod 755 /opt/antigravity || return 1
+  if [ -f /opt/antigravity/chrome-sandbox ]; then
+    chmod 4755 /opt/antigravity/chrome-sandbox || return 1
+  fi
+  ln -sfn /opt/antigravity/antigravity /usr/bin/antigravity || return 1
+
+  icon_src="$(find /opt/antigravity -maxdepth 4 -iname '*antigravity*.png' | head -n1 || true)"
+  desktop_src="/usr/local/share/kramer/antigravity.desktop"
+  if [ -f "$desktop_src" ]; then
+    if [ -n "$icon_src" ]; then
+      install -D -m 0644 "$icon_src" /usr/share/icons/hicolor/256x256/apps/antigravity.png || return 1
+      install -D -m 0644 "$desktop_src" /usr/share/applications/antigravity.desktop || return 1
+    else
+      sed 's/^Icon=antigravity$/Icon=applications-development/' "$desktop_src" \
+        > /usr/share/applications/antigravity.desktop || return 1
+      chmod 644 /usr/share/applications/antigravity.desktop || return 1
+    fi
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+  fi
+
+  emit "STATUS:Installing agy CLI..."
+  curl -fsSL https://antigravity.google/cli/install.sh | HOME="$ag_home" bash -s -- --dir /usr/local/bin || return 1
+}
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "ERROR: kramer-setup-apps-worker must run as root." >&2
+  exit 1
+fi
+
+TMPDIR_WORK="$(mktemp -d)"
+total=$#
+[ "$total" -gt 0 ] || exit 0
+idx=0
+failures=0
+
+for app in "$@"; do
+  start_pct=$(( idx * 100 / total ))
+  end_pct=$(( (idx + 1) * 100 / total ))
+  emit "PROGRESS:$start_pct"
+
+  case "$app" in
+    edge)
+      if install_edge; then
+        emit "RESULT:edge:ok"
+      else
+        emit "RESULT:edge:fail"
+        failures=$((failures + 1))
+      fi
+      ;;
+    chatgpt)
+      if install_chatgpt; then
+        emit "RESULT:chatgpt:ok"
+      else
+        emit "RESULT:chatgpt:fail"
+        failures=$((failures + 1))
+      fi
+      ;;
+    antigravity)
+      if install_antigravity; then
+        emit "RESULT:antigravity:ok"
+      else
+        emit "RESULT:antigravity:fail"
+        failures=$((failures + 1))
+      fi
+      ;;
+    *)
+      echo "Unknown target: $app" >&2
+      failures=$((failures + 1))
+      ;;
+  esac
+
+  idx=$((idx + 1))
+  emit "PROGRESS:$end_pct"
+done
+
+[ "$failures" -eq 0 ]

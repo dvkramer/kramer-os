@@ -39,8 +39,9 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n build.sh build-fixed.sh scripts/kramer-setup-apps scripts/wsl-build.sh installer/packages.sh installer/prepare.sh installer/stage.sh
+          bash -n build.sh build-fixed.sh scripts/kramer-setup-apps-worker scripts/wsl-build.sh installer/packages.sh installer/prepare.sh installer/stage.sh
           sh -n initramfs/casper scripts/kramer-desktop scripts/kramer-intelligence scripts/kramer-apps-firstboot
+          python3 -m py_compile scripts/kramer-setup-apps
 
   build-iso:
     needs: verify

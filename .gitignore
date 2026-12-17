@@ -12,3 +12,5 @@
 /*.qcow2
 /test-bios/
 /test-uefi/
+__pycache__/
+*.pyc
