@@ -134,7 +134,6 @@ ark
 kde-spectacle
 galculator
 htop
-xarchiver
 mesa-utils
 switcheroo-control
 bluez

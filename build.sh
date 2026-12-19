@@ -147,14 +147,14 @@ export BUILD_SYSTEM="KramerOS"
 export FLAVOUR="Kramer OS"
 EOF
 # Artwork
-install -D -m 0644 assets/wallpaper.png "$ROOTFS/usr/share/backgrounds/kramer-os.png"
+install -D -m 0644 assets/wallpapers/kramer-os.png "$ROOTFS/usr/share/backgrounds/kramer-os.png"
 install -D -m 0644 assets/wallpapers/kramer-midnight.png "$ROOTFS/usr/share/backgrounds/kramer-midnight.png"
 install -D -m 0644 assets/wallpapers/kramer-obsidian.png "$ROOTFS/usr/share/backgrounds/kramer-obsidian.png"
 install -D -m 0644 assets/wallpapers/kramer-horizon.png "$ROOTFS/usr/share/backgrounds/kramer-horizon.png"
 install -D -m 0644 assets/logo.png "$ROOTFS/usr/share/pixmaps/kramer-logo.png"
 install -D -m 0644 assets/logo-alpha.png "$ROOTFS/usr/share/pixmaps/kramer-logo-alpha.png"
 install -D -m 0644 config/kcm-about-distrorc "$ROOTFS/etc/xdg/kcm-about-distrorc"
-install -D -m 0644 assets/wallpaper.png "$ROOTFS/usr/share/pixmaps/kramer-boot.png"
+install -D -m 0644 assets/wallpapers/kramer-os.png "$ROOTFS/usr/share/pixmaps/kramer-boot.png"
 rm -f "$ROOTFS"/usr/share/backgrounds/*.jpg || true
 # Plymouth splash theme (clean dark radial canvas, transparent logo, progress bar, LUKS prompt)
 rm -rf "$ROOTFS/usr/share/plymouth/themes/kramer"
