@@ -1,0 +1,15 @@
+{
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Kramer OS"
+      }
+    ],
+    "Description": "Kramer OS login splash screen",
+    "Id": "org.krameros.splash",
+    "License": "MIT",
+    "Name": "Kramer OS",
+    "Version": "1.0"
+  }
+}

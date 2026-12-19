@@ -1,0 +1,53 @@
+# Kramer OS dark GRUB theme
+
+title-text: ""
+desktop-image: "bg.png"
+desktop-image-scale-method: "stretch"
+desktop-color: "#0b0d16"
+terminal-font: "Unifont Regular 16"
+terminal-box: "menu_*.png"
+
++ image {
+    left = 50%-48
+    top = 24%
+    width = 96
+    height = 96
+    file = "logo.png"
+}
+
++ boot_menu {
+    left = 50%-260
+    top = 44%
+    width = 520
+    height = 220
+    item_font = "DejaVu Sans Regular 18"
+    item_color = "#94a3b8"
+    selected_item_color = "#f8fafc"
+    item_height = 42
+    item_padding = 14
+    item_spacing = 8
+    selected_item_pixmap_style = "select_*.png"
+    menu_pixmap_style = "menu_*.png"
+    scrollbar = false
+}
+
++ label {
+    left = 0
+    top = 82%
+    width = 100%
+    align = "center"
+    id = "__timeout__"
+    text = "Booting in %d seconds"
+    color = "#64748b"
+    font = "DejaVu Sans Regular 14"
+}
+
++ label {
+    left = 0
+    top = 86%
+    width = 100%
+    align = "center"
+    text = "Use arrow keys to select  ·  Enter to boot"
+    color = "#475569"
+    font = "DejaVu Sans Regular 14"
+}

@@ -36,6 +36,10 @@ theme_applied=0
 for attempt in $(seq 1 30); do
     if [ "$theme_applied" = "0" ] && command -v plasma-apply-lookandfeel >/dev/null 2>&1; then
         if plasma-apply-lookandfeel --apply org.kde.breezedark.desktop >/dev/null 2>&1; then
+            if command -v kwriteconfig6 >/dev/null 2>&1; then
+                kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML >/dev/null 2>&1 || true
+                kwriteconfig6 --file ksplashrc --group KSplash --key Theme org.krameros.splash >/dev/null 2>&1 || true
+            fi
             theme_applied=1
         fi
     fi

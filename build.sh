@@ -151,11 +151,21 @@ install -D -m 0644 assets/wallpaper.png "$ROOTFS/usr/share/backgrounds/kramer-os
 install -D -m 0644 assets/logo.png "$ROOTFS/usr/share/pixmaps/kramer-logo.png"
 install -D -m 0644 assets/wallpaper.png "$ROOTFS/usr/share/pixmaps/kramer-boot.png"
 rm -f "$ROOTFS"/usr/share/backgrounds/*.jpg || true
-# Plymouth splash theme (script theme: wallpaper background + pulsing logo)
+# Plymouth splash theme (clean dark radial canvas, transparent logo, progress bar, LUKS prompt)
 rm -rf "$ROOTFS/usr/share/plymouth/themes/kramer"
 cp -r plymouth/kramer "$ROOTFS/usr/share/plymouth/themes/kramer"
 run_in_rootfs update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/kramer/kramer.plymouth 200
 run_in_rootfs update-alternatives --set default.plymouth /usr/share/plymouth/themes/kramer/kramer.plymouth
+# GRUB theme (shared by Live ISO and installed disk)
+rm -rf "$ROOTFS/boot/grub/themes/kramer"
+mkdir -p "$ROOTFS/boot/grub/themes"
+cp -r grub/kramer "$ROOTFS/boot/grub/themes/kramer"
+run_in_rootfs grub-mkfont -s 18 -o /boot/grub/themes/kramer/font.pf2 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+run_in_rootfs grub-mkfont -s 14 -o /boot/grub/themes/kramer/font-sm.pf2 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+# KDE Plasma login splash theme (KSplash)
+rm -rf "$ROOTFS/usr/share/plasma/look-and-feel/org.krameros.splash"
+mkdir -p "$ROOTFS/usr/share/plasma/look-and-feel"
+cp -r ksplash/org.krameros.splash "$ROOTFS/usr/share/plasma/look-and-feel/org.krameros.splash"
 install -D -m 0644 assets/logo.png "$ROOTFS/usr/share/pixmaps/kramer-intel.png"
 install -D -m 0755 scripts/kramer-intelligence "$ROOTFS/usr/local/bin/kramer-intelligence"
 install -D -m 0755 desktop/kramer-intelligence.desktop "$ROOTFS/etc/skel/Desktop/kramer-intelligence.desktop"
@@ -175,6 +185,11 @@ cat > "$ROOTFS/etc/skel/.config/gtk-3.0/settings.ini" <<'EOF'
 gtk-theme-name=Breeze-Dark
 gtk-icon-theme-name=breeze-dark
 gtk-application-prefer-dark-theme=true
+EOF
+cat > "$ROOTFS/etc/skel/.config/ksplashrc" <<'EOF'
+[KSplash]
+Engine=KSplashQML
+Theme=org.krameros.splash
 EOF
 install -D -m 0644 desktop/kramer-wallpaper.desktop "$ROOTFS/etc/xdg/autostart/kramer-wallpaper.desktop"
 install -D -m 0755 scripts/kramer-desktop "$ROOTFS/usr/local/bin/kramer-desktop"
@@ -228,7 +243,9 @@ cp "$ESP_DIR"/EFI/boot/* "$ISO_DIR/EFI/BOOT/"
 echo "Kramer OS 1.0 - amd64" > "$ISO_DIR/.disk/info"
 touch "$ISO_DIR/.disk/kramer-os-1.0"
 cp config/grub.cfg "$ISO_DIR/boot/grub/grub.cfg"
-cp assets/wallpaper.png "$ISO_DIR/boot/grub/kramer-bg.png"
+rm -rf "$ISO_DIR/boot/grub/themes/kramer"
+mkdir -p "$ISO_DIR/boot/grub/themes"
+cp -r "$ROOTFS/boot/grub/themes/kramer" "$ISO_DIR/boot/grub/themes/kramer"
 cp "$ROOTFS/usr/share/grub/unicode.pf2" "$ISO_DIR/boot/grub/fonts/"
 cp "$ROOTFS/usr/share/grub/unicode.pf2" "$ISO_DIR/boot/grub/"
 rm -rf "$ISO_DIR/boot/grub/i386-pc"
