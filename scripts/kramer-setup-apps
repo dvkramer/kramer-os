@@ -40,6 +40,8 @@ class SetupWindow(Gtk.Window):
 
         settings = Gtk.Settings.get_default()
         if settings:
+            if Path("/usr/share/themes/Breeze-Dark").is_dir():
+                settings.set_property("gtk-theme-name", "Breeze-Dark")
             settings.set_property("gtk-application-prefer-dark-theme", True)
 
         self.checks = {}

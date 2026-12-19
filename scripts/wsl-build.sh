@@ -39,7 +39,7 @@ sudo CLEAN="$CLEAN_FLAG" ./build.sh
 
 echo "=== Copying ISO back to $SRC ==="
 cp -f "$WORK/kramer-os-1.0.iso" "$SRC/kramer-os-1.0.iso"
-sha256sum "$SRC/kramer-os-1.0.iso" > "$SRC/kramer-os-1.0.iso.sha256"
+(cd "$SRC" && sha256sum kramer-os-1.0.iso > kramer-os-1.0.iso.sha256)
 
 echo "=== Cleaning intermediate build directories (keeping .cache) ==="
 sudo rm -rf "$WORK/rootfs" "$WORK/iso" "$WORK/esp" "$WORK/esp-fat12.img"

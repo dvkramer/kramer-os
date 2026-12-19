@@ -137,6 +137,8 @@ htop
 xarchiver
 mesa-utils
 switcheroo-control
+bluez
+bluedevil
 
 # VMware guest tools
 open-vm-tools
@@ -144,6 +146,7 @@ open-vm-tools-desktop
 
 # Updates & software management
 plasma-discover
+plasma-discover-notifier
 packagekit
 unattended-upgrades
 software-properties-common

@@ -168,8 +168,14 @@ install -D -m 0755 desktop/kramer-setup-apps.desktop "$ROOTFS/etc/skel/Desktop/k
 install -D -m 0644 desktop/kramer-setup-apps.desktop "$ROOTFS/usr/share/applications/kramer-setup-apps.desktop"
 install -D -m 0644 desktop/kramer-apps-firstboot.desktop "$ROOTFS/etc/xdg/autostart/kramer-apps-firstboot.desktop"
 install -D -m 0644 applications/antigravity.desktop "$ROOTFS/usr/local/share/kramer/antigravity.desktop"
-mkdir -p "$ROOTFS/etc/skel/.config"
+mkdir -p "$ROOTFS/etc/skel/.config" "$ROOTFS/etc/skel/.config/gtk-3.0"
 printf '[KDE]\nLookAndFeelPackage=org.kde.breezedark.desktop\n' > "$ROOTFS/etc/skel/.config/kdeglobals"
+cat > "$ROOTFS/etc/skel/.config/gtk-3.0/settings.ini" <<'EOF'
+[Settings]
+gtk-theme-name=Breeze-Dark
+gtk-icon-theme-name=breeze-dark
+gtk-application-prefer-dark-theme=true
+EOF
 install -D -m 0644 desktop/kramer-wallpaper.desktop "$ROOTFS/etc/xdg/autostart/kramer-wallpaper.desktop"
 install -D -m 0755 scripts/kramer-desktop "$ROOTFS/usr/local/bin/kramer-desktop"
 echo 'en_US.UTF-8 UTF-8' > "$ROOTFS/etc/locale.gen"
@@ -180,7 +186,16 @@ mkdir -p "$ROOTFS/etc/netplan" "$ROOTFS/etc/NetworkManager/conf.d"
 printf '[main]\nplugins=keyfile\n' > "$ROOTFS/etc/NetworkManager/conf.d/90-kramer.conf"
 printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$ROOTFS/etc/netplan/01-network-manager-all.yaml"
 chmod 600 "$ROOTFS/etc/netplan/01-network-manager-all.yaml"
-run_in_rootfs systemctl enable NetworkManager.service sddm.service systemd-resolved.service
+mkdir -p "$ROOTFS/etc/apt/apt.conf.d"
+cat > "$ROOTFS/etc/apt/apt.conf.d/52kramer-unattended-upgrades" <<EOF
+// Ensure unattended-upgrades matches Ubuntu $SUITE even with Kramer OS branding in os-release.
+Unattended-Upgrade::Allowed-Origins:: "Ubuntu:${SUITE}";
+Unattended-Upgrade::Allowed-Origins:: "Ubuntu:${SUITE}-security";
+Unattended-Upgrade::Allowed-Origins:: "Ubuntu:${SUITE}-updates";
+Unattended-Upgrade::Allowed-Origins:: "UbuntuESMApps:${SUITE}-apps-security";
+Unattended-Upgrade::Allowed-Origins:: "UbuntuESM:${SUITE}-infra-security";
+EOF
+run_in_rootfs systemctl enable NetworkManager.service sddm.service systemd-resolved.service unattended-upgrades.service
 ln -sfn /lib/systemd/system/graphical.target "$ROOTFS/etc/systemd/system/default.target"
 umount "$ROOTFS/var/cache/apt/archives" 2>/dev/null || true
 run_in_rootfs apt-get clean

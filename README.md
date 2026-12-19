@@ -1,6 +1,6 @@
 # Kramer OS 1.0
 
-Kramer OS is an Ubuntu 26.04 LTS (`resolute`) amd64 live desktop with KDE Plasma (Wayland), Calamares, and VMware guest tools. The live account is `kramer`.
+Kramer OS is an Ubuntu 26.04 LTS (`resolute`) amd64 live desktop with KDE Plasma (Wayland), Calamares, automatic updates (`unattended-upgrades` + KDE Discover notifier), Bluetooth (`bluez`/`bluedevil`), and VMware guest tools. The live account is `kramer`.
 
 To keep the ISO freely redistributable, proprietary companion apps (Microsoft Edge, ChatGPT, Google Antigravity IDE, and the `agy` CLI) are **not** bundled in the ISO. After installing Kramer OS to disk, `kramer-apps-firstboot` opens `kramer-setup-apps` once on first login (or launch **Install Kramer Apps** from the desktop/application menu anytime) to download and install them directly from Microsoft, OpenAI, and Google. Once all companion apps are installed, the setup tool removes itself.
 
@@ -36,4 +36,4 @@ bash verify/install-vm.sh uefi test-uefi kramer-os-1.0.iso
 bash verify/install-vm.sh uefi test-uefi
 ```
 
-The second command boots only the disk. Check GRUB, login, networking and sudo. Confirm the live installer rule and automatic login are gone. Test choosing `kramer` as the installed username too. On UEFI check `mokutil --sb-state`. Historical results in [BUILD-LOG.md](BUILD-LOG.md) apply to the specific images named there.
+The second command boots only the disk. Check GRUB, login, networking and sudo. Confirm the live installer rule and automatic login are gone, and confirm choosing `kramer` as the installed username is rejected. On UEFI check `mokutil --sb-state`. Verify downloaded images with `sha256sum -c kramer-os-1.0.iso.sha256`. Historical results in [BUILD-LOG.md](BUILD-LOG.md) apply to the specific images named there.
