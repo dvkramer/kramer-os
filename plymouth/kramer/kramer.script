@@ -12,30 +12,30 @@ scale_x = sw / bg.raw.GetWidth();
 scale_y = sh / bg.raw.GetHeight();
 bg_scale = scale_x;
 if (scale_y > bg_scale) bg_scale = scale_y;
-bg.w = bg.raw.GetWidth() * bg_scale;
-bg.h = bg.raw.GetHeight() * bg_scale;
+bg.w = Math.Int(bg.raw.GetWidth() * bg_scale);
+bg.h = Math.Int(bg.raw.GetHeight() * bg_scale);
 bg.sprite = Sprite(bg.raw.Scale(bg.w, bg.h));
-bg.sprite.SetPosition(sw / 2 - bg.w / 2, sh / 2 - bg.h / 2, -10);
+bg.sprite.SetPosition(Math.Int(sw / 2 - bg.w / 2), Math.Int(sh / 2 - bg.h / 2), -10);
 
 # Crisp centered transparent logo scaled proportionally to screen height
-logo_target = sh * 0.145;
+logo_target = Math.Int(sh * 0.145);
 if (logo_target < 96) logo_target = 96;
 if (logo_target > 180) logo_target = 180;
 logo.raw = Image("logo.png");
 logo.img = logo.raw.Scale(logo_target, logo_target);
 logo.sprite = Sprite(logo.img);
-logo.x = sw / 2 - logo_target / 2;
-logo.y = sh * 0.43 - logo_target / 2;
+logo.x = Math.Int(sw / 2 - logo_target / 2);
+logo.y = Math.Int(sh * 0.43 - logo_target / 2);
 logo.sprite.SetPosition(logo.x, logo.y, 10);
-logo.sprite.SetOpacity(0);
+logo.sprite.SetOpacity(1);
 
 # Rounded thin progress bar underneath the logo
 bar.raw_bg = Image("bar-bg.png");
 bar.raw_fg = Image("bar-fg.png");
 bar.w = bar.raw_bg.GetWidth();
 bar.h = bar.raw_bg.GetHeight();
-bar.x = sw / 2 - bar.w / 2;
-bar.y = logo.y + logo_target + 34;
+bar.x = Math.Int(sw / 2 - bar.w / 2);
+bar.y = Math.Int(logo.y + logo_target + 34);
 
 bar.bg_sprite = Sprite(bar.raw_bg);
 bar.bg_sprite.SetPosition(bar.x, bar.y, 10);
@@ -87,10 +87,7 @@ Plymouth.SetBootProgressFunction(progress_callback);
 
 fun refresh_callback() {
     t = Plymouth.GetTime();
-    # Gentle fade-in over first 0.5s
-    fade = t / 0.5;
-    if (fade > 1.0) fade = 1.0;
-    logo.sprite.SetOpacity(fade * (0.90 + 0.10 * Math.Sin(t * 1.4)));
+    logo.sprite.SetOpacity(0.88 + 0.12 * Math.Sin(t * 1.4));
     if (global.dialog_active == 0 && global.has_boot_progress == 0) {
         # Smooth sliding pill while progress is indeterminate
         ind = 0.25 + 0.55 * (0.5 - 0.5 * Math.Cos(t * 1.8));
