@@ -1,0 +1,5 @@
+[General]
+LogoPath=/usr/share/pixmaps/kramer-logo-alpha.png
+Website=https://github.com/dvkramer/kramer-os
+Variant=LTS
+UseOSReleaseVersion=true
