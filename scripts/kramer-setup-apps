@@ -20,9 +20,9 @@ CONFIG_DIR = Path.home() / ".config"
 DONE_FLAG = CONFIG_DIR / "kramer-apps-done"
 
 APPS = [
-    ("edge", "Microsoft Edge", "Browser & Kramer Intelligence web apps", "/usr/bin/microsoft-edge"),
-    ("chatgpt", "ChatGPT", "OpenAI desktop app via official APT repo", "/usr/bin/chatgpt"),
-    ("antigravity", "Google Antigravity + agy CLI", "IDE & agent CLI downloaded from Google", "/usr/bin/antigravity"),
+    ("edge", "Microsoft Edge", "/usr/bin/microsoft-edge"),
+    ("chatgpt", "ChatGPT", "/usr/bin/chatgpt"),
+    ("antigravity", "Google Antigravity + agy CLI", "/usr/bin/antigravity"),
 ]
 
 
@@ -61,18 +61,11 @@ class SetupWindow(Gtk.Window):
             except GLib.Error:
                 pass
 
-        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         title = Gtk.Label()
         title.set_markup("<span size='x-large' weight='bold'>Install Companion Apps</span>")
         title.set_xalign(0)
-        subtitle = Gtk.Label(
-            label="Downloads selected apps directly from Microsoft, OpenAI, and Google."
-        )
-        subtitle.set_xalign(0)
-        subtitle.set_line_wrap(True)
-        title_box.pack_start(title, False, False, 0)
-        title_box.pack_start(subtitle, False, False, 0)
-        header.pack_start(title_box, True, True, 0)
+        title.set_valign(Gtk.Align.CENTER)
+        header.pack_start(title, True, True, 0)
         outer.pack_start(header, False, False, 0)
 
         # App selection list
@@ -81,7 +74,7 @@ class SetupWindow(Gtk.Window):
         list_box.set_border_width(12)
         list_frame.add(list_box)
 
-        for key, name, desc, binary in APPS:
+        for key, name, binary in APPS:
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             installed = shutil.which(Path(binary).name) is not None or Path(binary).exists()
             if key == "antigravity":
@@ -89,25 +82,22 @@ class SetupWindow(Gtk.Window):
 
             cb = Gtk.CheckButton()
             cb.set_active(not installed)
+            cb.set_valign(Gtk.Align.CENTER)
             cb.connect("toggled", self._on_toggle)
             self.checks[key] = cb
 
-            text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             name_lbl = Gtk.Label()
             name_lbl.set_markup(f"<b>{GLib.markup_escape_text(name)}</b>")
             name_lbl.set_xalign(0)
-            desc_lbl = Gtk.Label(label=desc)
-            desc_lbl.set_xalign(0)
-            desc_lbl.get_style_context().add_class("dim-label")
-            text_box.pack_start(name_lbl, False, False, 0)
-            text_box.pack_start(desc_lbl, False, False, 0)
+            name_lbl.set_valign(Gtk.Align.CENTER)
 
             badge = Gtk.Label(label="Installed" if installed else "")
             badge.set_xalign(1)
+            badge.set_valign(Gtk.Align.CENTER)
             self.status_badges[key] = badge
 
             row.pack_start(cb, False, False, 0)
-            row.pack_start(text_box, True, True, 0)
+            row.pack_start(name_lbl, True, True, 0)
             row.pack_end(badge, False, False, 0)
             list_box.pack_start(row, False, False, 0)
 
@@ -153,7 +143,7 @@ class SetupWindow(Gtk.Window):
         self.connect("delete-event", self._on_delete)
 
     def _selected_apps(self):
-        return [key for key, _, _, _ in APPS if self.checks[key].get_active()]
+        return [key for key, _, _ in APPS if self.checks[key].get_active()]
 
     def _on_toggle(self, *_):
         if not self._running:
