@@ -166,6 +166,9 @@ run_in_rootfs grub-mkfont -s 14 -o /boot/grub/themes/kramer/font-sm.pf2 /usr/sha
 rm -rf "$ROOTFS/usr/share/plasma/look-and-feel/org.krameros.splash"
 mkdir -p "$ROOTFS/usr/share/plasma/look-and-feel"
 cp -r ksplash/org.krameros.splash "$ROOTFS/usr/share/plasma/look-and-feel/org.krameros.splash"
+# Override KDE User Feedback copy cleanly via /usr/local/share/locale (survives Plasma updates)
+install -D -m 0644 config/kcm_feedback.mo "$ROOTFS/usr/local/share/locale/en_US/LC_MESSAGES/kcm_feedback.mo"
+install -D -m 0644 config/kcm_feedback.mo "$ROOTFS/usr/local/share/locale/en/LC_MESSAGES/kcm_feedback.mo"
 install -D -m 0644 assets/logo.png "$ROOTFS/usr/share/pixmaps/kramer-intel.png"
 install -D -m 0755 scripts/kramer-intelligence "$ROOTFS/usr/local/bin/kramer-intelligence"
 install -D -m 0755 desktop/kramer-intelligence.desktop "$ROOTFS/etc/skel/Desktop/kramer-intelligence.desktop"
