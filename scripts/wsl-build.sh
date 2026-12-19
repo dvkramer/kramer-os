@@ -1,11 +1,11 @@
 #!/bin/bash
-# Sync repo to ~/kramerOS on WSL ext4, build kramer-os-1.0.iso, copy ISO back,
+# Sync repo to ~/kramerOS-26LTS on WSL ext4, build kramer-os-1.0.iso, copy ISO back,
 # and clean up disposable build trees while preserving .cache/.
 set -euo pipefail
 
 SRC="$PWD"
 CLEAN_FLAG="${1:-0}"
-WORK="$HOME/kramerOS"
+WORK="$HOME/kramerOS-26LTS"
 
 echo "=== Syncing $SRC -> $WORK ==="
 mkdir -p "$WORK"
@@ -19,7 +19,7 @@ tar -C "$SRC" \
   -cf - . | tar -C "$WORK" -xf -
 
 cd "$WORK"
-chmod +x build.sh build-fixed.sh scripts/kramer-desktop scripts/wsl-build.sh installer/*.sh initramfs/casper
+chmod +x build.sh build-fixed.sh scripts/kramer-* scripts/wsl-build.sh installer/*.sh initramfs/casper
 
 missing=0
 for tool in curl tar sha256sum dpkg-deb mksquashfs xorriso mkfs.fat mmd mcopy unshare findmnt; do

@@ -155,4 +155,21 @@ for app in "$@"; do
   emit "PROGRESS:$end_pct"
 done
 
+if [ "$failures" -eq 0 ] \
+   && command -v microsoft-edge >/dev/null 2>&1 \
+   && command -v chatgpt >/dev/null 2>&1 \
+   && [ -x /usr/bin/antigravity ] \
+   && [ -x /usr/local/bin/agy ]; then
+  rm -f /etc/xdg/autostart/kramer-apps-firstboot.desktop \
+        /usr/share/applications/kramer-setup-apps.desktop \
+        /etc/skel/Desktop/kramer-setup-apps.desktop \
+        /usr/local/share/kramer/antigravity.desktop \
+        /usr/share/polkit-1/actions/com.krameros.setup.policy \
+        /usr/local/bin/kramer-apps-firstboot \
+        /usr/local/bin/kramer-setup-apps \
+        /usr/local/bin/kramer-setup-apps-worker
+  rmdir /usr/local/share/kramer 2>/dev/null || true
+  emit "CLEANED:1"
+fi
+
 [ "$failures" -eq 0 ]

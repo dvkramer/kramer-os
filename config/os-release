@@ -8,4 +8,4 @@ ID_LIKE="ubuntu debian"
 HOME_URL="https://kramer.os/"
 SUPPORT_URL="https://kramer.os/support"
 BUG_REPORT_URL="https://kramer.os/bugs"
-UBUNTU_CODENAME=stonking
+UBUNTU_CODENAME=resolute

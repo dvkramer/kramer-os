@@ -135,8 +135,6 @@ class SetupWindow(Gtk.Window):
 
         # Footer controls
         footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self.dont_show = Gtk.CheckButton(label="Don't ask at startup")
-        footer.pack_start(self.dont_show, False, False, 0)
 
         self.install_btn = Gtk.Button(label="Install Selected")
         self.install_btn.get_style_context().add_class("suggested-action")
@@ -170,25 +168,17 @@ class SetupWindow(Gtk.Window):
         for cb in self.checks.values():
             cb.set_sensitive(not busy)
         self.close_btn.set_sensitive(not busy)
-        self.dont_show.set_sensitive(not busy)
         self.install_btn.set_sensitive(not busy and bool(self._selected_apps()))
 
     def _on_delete(self, *_):
         if self._running:
             return True
-        self._persist_skip_if_requested()
         Gtk.main_quit()
         return False
 
     def _on_close(self, *_):
         if not self._running:
-            self._persist_skip_if_requested()
             Gtk.main_quit()
-
-    def _persist_skip_if_requested(self):
-        if self.dont_show.get_active():
-            CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-            DONE_FLAG.touch()
 
     def _on_install(self, *_):
         selected = self._selected_apps()
@@ -219,6 +209,7 @@ class SetupWindow(Gtk.Window):
                 {},
                 1,
                 "No internet connection detected. Connect to Wi-Fi or Ethernet and try again.",
+                False,
             )
             return
 
@@ -231,6 +222,7 @@ class SetupWindow(Gtk.Window):
             bufsize=1,
         )
         results = {}
+        cleaned = False
         assert proc.stdout is not None
         for raw_line in proc.stdout:
             line = raw_line.rstrip("\r\n")
@@ -248,13 +240,15 @@ class SetupWindow(Gtk.Window):
                 parts = line.split(":", 2)
                 if len(parts) == 3:
                     results[parts[1]] = parts[2]
+            elif line == "CLEANED:1":
+                cleaned = True
             else:
                 GLib.idle_add(self._append_log, line)
 
         rc = proc.wait()
-        GLib.idle_add(self._finish_run, selected, results, rc, "")
+        GLib.idle_add(self._finish_run, selected, results, rc, "", cleaned)
 
-    def _finish_run(self, selected, results, rc, custom_error):
+    def _finish_run(self, selected, results, rc, custom_error, cleaned):
         self._set_busy(False)
         if custom_error:
             self.status_label.set_text(custom_error)
@@ -293,7 +287,10 @@ class SetupWindow(Gtk.Window):
 
         if not fail_apps and ok_apps:
             self.progress.set_fraction(1.0)
-            self.status_label.set_text("All selected companion apps are installed.")
+            if cleaned:
+                self.status_label.set_text("All companion apps are installed. Setup has removed itself.")
+            else:
+                self.status_label.set_text("All selected companion apps are installed.")
             self.close_btn.set_label("Done")
         else:
             self.expander.set_expanded(True)

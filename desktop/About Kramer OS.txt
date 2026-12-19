@@ -1,4 +1,0 @@
-Kramer OS 1.0
-==============
-A rebranded live Linux distribution built on Ubuntu 26.10.
-Live user: kramer (no password, sudo enabled)

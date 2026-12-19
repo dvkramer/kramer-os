@@ -18,13 +18,13 @@
 # Set CLEAN=1 to wipe rootfs/, iso/, esp/ and the cache first.
 #
 # Pinned inputs:
-#   Ubuntu base 26.10 (stonking) tarball, sha256-checked below
+#   Ubuntu base 26.04.1 LTS (resolute) tarball, sha256-checked below
 set -euo pipefail
 
 # ---------------------------------------------------------------- pins
-SUITE=stonking
-BASE_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/26.10/release/ubuntu-base-26.10-base-amd64.tar.gz"
-BASE_SHA256="ff50c868fa972e956b6406d7efc6e3e47746247f5b301a7c29465e609788c3fc"
+SUITE=resolute
+BASE_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/ubuntu-base-26.04.1-base-amd64.tar.gz"
+BASE_SHA256="a496a960472ce474a59590b8987d3a1135d3cbef1991f3b1abe8cacfea8bf85a"
 
 ESP_SIZE_MB=8          # FAT12 ESP, appended to the ISO as GPT partition 2
 ESP_LABEL=ESP
@@ -90,11 +90,12 @@ umount_rootfs() {
 
 # ================================================================ stage a
 echo "=== [a] Ubuntu base $SUITE tarball ==="
-dl "$BASE_URL" "$CACHE/ubuntu-base.tar.gz"
-echo "$BASE_SHA256  $CACHE/ubuntu-base.tar.gz" | sha256sum -c -
+BASE_TARBALL="$CACHE/ubuntu-base-$SUITE.tar.gz"
+dl "$BASE_URL" "$BASE_TARBALL"
+echo "$BASE_SHA256  $BASE_TARBALL" | sha256sum -c -
 if [ ! -f "$ROOTFS/.extracted" ]; then
   rm -rf "$ROOTFS"; mkdir -p "$ROOTFS"
-  tar -xzf "$CACHE/ubuntu-base.tar.gz" -C "$ROOTFS"
+  tar -xzf "$BASE_TARBALL" -C "$ROOTFS"
   touch "$ROOTFS/.extracted"
 fi
 
@@ -133,7 +134,7 @@ echo "kramer-os" > "$ROOTFS/etc/hostname"
 printf 'Kramer OS 1.0 \\n \\l\n' > "$ROOTFS/etc/issue"
 cat > "$ROOTFS/etc/motd" <<'EOF'
 
-  Kramer OS 1.0 — built on Ubuntu 26.10
+  Kramer OS 1.0 — built on Ubuntu 26.04 LTS
 
 EOF
 # casper live user (created at boot; there is deliberately no kramer
@@ -167,7 +168,6 @@ install -D -m 0755 desktop/kramer-setup-apps.desktop "$ROOTFS/etc/skel/Desktop/k
 install -D -m 0644 desktop/kramer-setup-apps.desktop "$ROOTFS/usr/share/applications/kramer-setup-apps.desktop"
 install -D -m 0644 desktop/kramer-apps-firstboot.desktop "$ROOTFS/etc/xdg/autostart/kramer-apps-firstboot.desktop"
 install -D -m 0644 applications/antigravity.desktop "$ROOTFS/usr/local/share/kramer/antigravity.desktop"
-install -D -m 0644 "desktop/About Kramer OS.txt" "$ROOTFS/etc/skel/Desktop/About Kramer OS.txt"
 mkdir -p "$ROOTFS/etc/skel/.config"
 printf '[KDE]\nLookAndFeelPackage=org.kde.breezedark.desktop\n' > "$ROOTFS/etc/skel/.config/kdeglobals"
 install -D -m 0644 desktop/kramer-wallpaper.desktop "$ROOTFS/etc/xdg/autostart/kramer-wallpaper.desktop"

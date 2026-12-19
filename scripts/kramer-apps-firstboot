@@ -5,6 +5,8 @@ flag="$HOME/.config/kramer-apps-done"
 [ -d /rofs ] && exit 0
 [ "$(id -un)" = "kramer" ] && exit 0
 
+mkdir -p "$HOME/.config"
+touch "$flag"
 for _ in $(seq 1 15); do
     if pgrep -u "$(id -u)" -x plasmashell >/dev/null 2>&1; then
         break

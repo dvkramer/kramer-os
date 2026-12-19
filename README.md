@@ -1,8 +1,8 @@
 # Kramer OS 1.0
 
-Kramer OS is an Ubuntu 26.10 amd64 live desktop with KDE Plasma, Calamares, and VMware guest tools. The live account is `kramer`.
+Kramer OS is an Ubuntu 26.04 LTS (`resolute`) amd64 live desktop with KDE Plasma (Wayland), Calamares, and VMware guest tools. The live account is `kramer`.
 
-To keep the ISO freely redistributable, proprietary companion apps (Microsoft Edge, ChatGPT, Google Antigravity IDE, and the `agy` CLI) are **not** bundled in the ISO. After installing Kramer OS to disk, `kramer-apps-firstboot` automatically opens `kramer-setup-apps` on first login (or launch **Install Kramer Apps** from the desktop/application menu anytime) to download and install them directly from Microsoft, OpenAI, and Google.
+To keep the ISO freely redistributable, proprietary companion apps (Microsoft Edge, ChatGPT, Google Antigravity IDE, and the `agy` CLI) are **not** bundled in the ISO. After installing Kramer OS to disk, `kramer-apps-firstboot` opens `kramer-setup-apps` once on first login (or launch **Install Kramer Apps** from the desktop/application menu anytime) to download and install them directly from Microsoft, OpenAI, and Google. Once all companion apps are installed, the setup tool removes itself.
 
 ## Build from a clean checkout
 
