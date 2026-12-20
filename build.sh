@@ -159,6 +159,8 @@ install -D -m 0644 assets/logo.png "$ROOTFS/usr/share/pixmaps/kramer-logo.png"
 install -D -m 0644 assets/logo-alpha.png "$ROOTFS/usr/share/pixmaps/kramer-logo-alpha.png"
 install -D -m 0644 assets/kramer-start.png "$ROOTFS/usr/share/pixmaps/kramer-start.png"
 install -D -m 0644 config/kcm-about-distrorc "$ROOTFS/etc/xdg/kcm-about-distrorc"
+install -D -m 0644 config/fastfetch/config.jsonc "$ROOTFS/etc/xdg/fastfetch/config.jsonc"
+install -D -m 0644 config/fastfetch/kramer-ascii.txt "$ROOTFS/usr/share/fastfetch/kramer-ascii.txt"
 install -D -m 0644 assets/wallpapers/kramer-os.png "$ROOTFS/usr/share/pixmaps/kramer-boot.png"
 rm -f "$ROOTFS"/usr/share/backgrounds/*.jpg || true
 # Plymouth splash theme (standard Ubuntu two-step spinner + Kramer watermark)
