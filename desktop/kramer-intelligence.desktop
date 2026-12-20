@@ -6,4 +6,4 @@ Icon=kramer-intel
 Terminal=false
 Type=Application
 Categories=Network;WebBrowser;
-StartupWMClass=kramerintel.vercel.app
+StartupWMClass=kramer-intelligence

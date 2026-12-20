@@ -22,7 +22,7 @@ cd "$WORK"
 chmod +x build.sh build-fixed.sh scripts/kramer-* scripts/wsl-build.sh installer/*.sh initramfs/casper
 
 missing=0
-for tool in curl tar sha256sum dpkg-deb mksquashfs xorriso mkfs.fat mmd mcopy unshare findmnt; do
+for tool in curl tar unzip sha256sum dpkg-deb mksquashfs xorriso mkfs.fat mmd mcopy unshare findmnt; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     missing=1
     break
@@ -31,7 +31,7 @@ done
 if [ "$missing" = "1" ]; then
   echo "=== Installing build prerequisites ==="
   sudo apt-get update
-  sudo apt-get install -y curl ca-certificates squashfs-tools xorriso mtools dosfstools util-linux dpkg-dev
+  sudo apt-get install -y curl ca-certificates unzip squashfs-tools xorriso mtools dosfstools util-linux dpkg-dev
 fi
 
 echo "=== Building Kramer OS ISO (CLEAN=$CLEAN_FLAG) ==="

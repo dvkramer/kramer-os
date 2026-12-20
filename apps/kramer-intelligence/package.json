@@ -1,0 +1,7 @@
+{
+  "name": "kramer-intelligence",
+  "productName": "Kramer Intelligence",
+  "version": "1.0.0",
+  "main": "main.js",
+  "private": true
+}

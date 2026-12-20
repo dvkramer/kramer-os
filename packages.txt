@@ -160,3 +160,10 @@ gir1.2-gdkpixbuf-2.0
 gir1.2-glib-2.0
 python3-apt
 python3-yaml
+
+# Electron runtime libraries (Kramer Intelligence preinstalled app)
+libgbm1
+libatk-bridge2.0-0t64
+libxcomposite1
+libxdamage1
+libcups2t64

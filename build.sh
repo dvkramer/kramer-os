@@ -26,6 +26,10 @@ SUITE=resolute
 BASE_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/ubuntu-base-26.04.1-base-amd64.tar.gz"
 BASE_SHA256="a496a960472ce474a59590b8987d3a1135d3cbef1991f3b1abe8cacfea8bf85a"
 
+ELECTRON_VERSION="v45.8.2"
+ELECTRON_URL="https://github.com/electron/electron/releases/download/${ELECTRON_VERSION}/electron-${ELECTRON_VERSION}-linux-x64.zip"
+ELECTRON_SHA256="fac4e412c83c71d4fe78c098aba46486db84e76e7511bce28dfe914ee2c737a3"
+
 ESP_SIZE_MB=8          # FAT12 ESP, appended to the ISO as GPT partition 2
 ESP_LABEL=ESP
 
@@ -42,7 +46,7 @@ OUT_ISO="$BUILD_DIR/kramer-os-1.0.iso"
 [ "$(id -u)" -eq 0 ] || { echo "ERROR: build.sh must run as root (sudo ./build.sh)" >&2; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 
-for tool in curl tar sha256sum dpkg-deb mksquashfs xorriso mkfs.fat mmd mcopy unshare findmnt; do
+for tool in curl tar unzip sha256sum dpkg-deb mksquashfs xorriso mkfs.fat mmd mcopy unshare findmnt; do
   command -v "$tool" >/dev/null 2>&1 || { echo "ERROR: missing host tool '$tool' (see header for the apt package list)" >&2; exit 1; }
 done
 
@@ -173,6 +177,19 @@ rm -rf "$ROOTFS/usr/share/plasma/look-and-feel/org.krameros.splash"
 mkdir -p "$ROOTFS/usr/share/plasma/look-and-feel"
 cp -r ksplash/org.krameros.splash "$ROOTFS/usr/share/plasma/look-and-feel/org.krameros.splash"
 install -D -m 0644 assets/logo.png "$ROOTFS/usr/share/pixmaps/kramer-intel.png"
+# Kramer Intelligence (MIT-licensed Electron runtime + app)
+ELECTRON_ZIP="$CACHE/electron-${ELECTRON_VERSION}-linux-x64.zip"
+dl "$ELECTRON_URL" "$ELECTRON_ZIP"
+echo "$ELECTRON_SHA256  $ELECTRON_ZIP" | sha256sum -c -
+rm -rf "$ROOTFS/opt/kramer-intelligence"
+mkdir -p "$ROOTFS/opt/kramer-intelligence"
+unzip -q -o "$ELECTRON_ZIP" -d "$ROOTFS/opt/kramer-intelligence"
+chmod 755 "$ROOTFS/opt/kramer-intelligence"
+[ ! -f "$ROOTFS/opt/kramer-intelligence/chrome-sandbox" ] || chmod 4755 "$ROOTFS/opt/kramer-intelligence/chrome-sandbox"
+rm -f "$ROOTFS/opt/kramer-intelligence/resources/default_app.asar"
+mkdir -p "$ROOTFS/opt/kramer-intelligence/resources/app"
+install -m 0644 apps/kramer-intelligence/package.json apps/kramer-intelligence/main.js apps/kramer-intelligence/offline.html \
+  "$ROOTFS/opt/kramer-intelligence/resources/app/"
 install -D -m 0755 scripts/kramer-intelligence "$ROOTFS/usr/local/bin/kramer-intelligence"
 install -D -m 0755 desktop/kramer-intelligence.desktop "$ROOTFS/etc/skel/Desktop/kramer-intelligence.desktop"
 install -D -m 0644 desktop/kramer-intelligence.desktop "$ROOTFS/usr/share/applications/kramer-intelligence.desktop"
