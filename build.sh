@@ -122,6 +122,8 @@ fi
 
 # ================================================================ stage c
 echo "=== [c] Kramer OS overlay ==="
+# DAK is a native, preinstalled application. Never silently omit it from the ISO.
+bash scripts/stage-dak.sh "$ROOTFS"
 bash installer/stage.sh "$ROOTFS"
 mkdir -p "$ROOTFS/usr/share/sddm/themes/breeze"
 printf '[General]\nbackground=/usr/share/backgrounds/kramer-os.png\ntype=image\n' \
@@ -243,7 +245,7 @@ Unattended-Upgrade::Allowed-Origins:: "Ubuntu:${SUITE}-updates";
 Unattended-Upgrade::Allowed-Origins:: "UbuntuESMApps:${SUITE}-apps-security";
 Unattended-Upgrade::Allowed-Origins:: "UbuntuESM:${SUITE}-infra-security";
 EOF
-run_in_rootfs systemctl enable NetworkManager.service sddm.service systemd-resolved.service unattended-upgrades.service
+run_in_rootfs systemctl enable NetworkManager.service sddm.service systemd-resolved.service unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer
 ln -sfn /lib/systemd/system/graphical.target "$ROOTFS/etc/systemd/system/default.target"
 umount "$ROOTFS/var/cache/apt/archives" 2>/dev/null || true
 run_in_rootfs apt-get clean

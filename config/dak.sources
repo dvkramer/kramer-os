@@ -1,0 +1,5 @@
+Types: deb
+URIs: https://dvkramer.github.io/DAK/apt
+Suites: ./
+Architectures: amd64
+Signed-By: /usr/share/keyrings/dak-archive-keyring.asc
