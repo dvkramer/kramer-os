@@ -1,0 +1,4 @@
+// The publisher checks upstream weekly. The system checks available updates daily.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+Unattended-Upgrade::Origins-Pattern:: "origin=Kramer OS,label=DAK,site=dvkramer.github.io";

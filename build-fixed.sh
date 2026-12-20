@@ -40,6 +40,13 @@ else
         chroot "$1" /bin/bash -c "$(cat installer/packages.sh)" installer --offline
     ' _ "$root"
 fi
+# Offline repacking must not silently strip the default DAK app or its update channel.
+[[ -x "$root/usr/bin/dak" && -x "$root/usr/bin/dak-desktop" && \
+   -s "$root/etc/apt/sources.list.d/dak.sources" && \
+   -s "$root/usr/share/keyrings/dak-archive-keyring.asc" ]] || {
+    echo "DAK is not installed in this staged filesystem. Run build-fixed.sh --install with the signed release channel available." >&2
+    exit 1
+}
 bash installer/stage.sh "$root"
 [[ -s "$mbr" ]] || { echo "Missing GRUB hybrid MBR: $mbr" >&2; exit 1; }
 

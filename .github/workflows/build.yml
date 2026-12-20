@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, chatgpt, gemini, gemini-next, 26LTS]
   pull_request:
-    branches: [main]
+    branches: [main, 26LTS]
   workflow_dispatch:
     inputs:
       publish_release:
@@ -39,9 +39,27 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n build.sh build-fixed.sh scripts/kramer-setup-apps-worker scripts/wsl-build.sh installer/packages.sh installer/prepare.sh installer/stage.sh
+          for script in build.sh build-fixed.sh scripts/stage-dak.sh scripts/bootstrap-dak-apt.sh scripts/kramer-setup-apps-worker scripts/wsl-build.sh installer/packages.sh installer/prepare.sh installer/stage.sh; do bash -n "$script"; done
           sh -n initramfs/casper scripts/kramer-desktop scripts/kramer-intelligence scripts/kramer-apps-firstboot
           python3 -m py_compile scripts/kramer-setup-apps
+
+      - name: Verify DAK archive trust once provisioned
+        run: |
+          set -euo pipefail
+          if [[ ! -f config/dak-archive-keyring.asc && ! -f config/dak-archive-fingerprint ]]; then
+            echo 'DAK archive signing setup pending; full ISO build remains blocked.'
+            exit 0
+          fi
+          test -s config/dak-archive-keyring.asc
+          test -s config/dak-archive-fingerprint
+          expected=$(tr -d '[:space:]' < config/dak-archive-fingerprint)
+          actual=$(gpg --batch --with-colons --show-keys config/dak-archive-keyring.asc | awk -F: '$1=="pub"{n++} $1=="fpr"&&!seen{print $10;seen=1} END{if(n!=1)exit 1}')
+          [[ $expected =~ ^[A-F0-9]{40}$ && $actual == "$expected" ]]
+          gpg --batch --dearmor < config/dak-archive-keyring.asc > "$RUNNER_TEMP/dak-key.gpg"
+          curl -fsSL --retry 3 https://dvkramer.github.io/DAK/apt/InRelease -o "$RUNNER_TEMP/dak-InRelease"
+          gpgv --keyring "$RUNNER_TEMP/dak-key.gpg" "$RUNNER_TEMP/dak-InRelease"
+          grep -Fx 'Origin: Kramer OS' "$RUNNER_TEMP/dak-InRelease"
+          grep -Fx 'Label: DAK' "$RUNNER_TEMP/dak-InRelease"
 
   build-iso:
     needs: verify

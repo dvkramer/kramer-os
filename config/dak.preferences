@@ -1,0 +1,8 @@
+# This archive may supply DAK only, never Ubuntu's system packages.
+Package: dak-desktop
+Pin: origin "dvkramer.github.io"
+Pin-Priority: 700
+
+Package: *
+Pin: origin "dvkramer.github.io"
+Pin-Priority: -1

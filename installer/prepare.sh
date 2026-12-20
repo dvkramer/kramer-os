@@ -50,3 +50,5 @@ install -m 0644 /etc/resolv.conf "$root/etc/resolv.conf"
 printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
 chmod 0755 "$root/usr/sbin/policy-rc.d"
 chroot "$root" /bin/bash -c "$(cat installer/packages.sh)" installer --install
+# Install DAK while the target still has DNS and package-script plumbing.
+bash scripts/stage-dak.sh "$root"
