@@ -40,8 +40,8 @@ Rectangle {
         Image {
             id: spinner
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 34
-            height: 34
+            width: 40
+            height: 40
             source: "images/spinner.png"
             smooth: true
             mipmap: true

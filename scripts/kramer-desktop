@@ -61,7 +61,7 @@ panels().forEach(function(panel) {
         var w = panel.widgetById(id);
         if (w && w.type === 'org.kde.plasma.kickoff') {
             w.currentConfigGroup = ['General'];
-            w.writeConfig('icon', '/usr/share/pixmaps/kramer-logo-alpha.png');
+            w.writeConfig('icon', '/usr/share/pixmaps/kramer-start.png');
             w.reloadConfig();
         }
         if (w && w.type === 'org.kde.plasma.icontasks') {

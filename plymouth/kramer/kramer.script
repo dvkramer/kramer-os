@@ -3,70 +3,98 @@
 Window.SetBackgroundTopColor(0.043, 0.051, 0.086);
 Window.SetBackgroundBottomColor(0.043, 0.051, 0.086);
 
-sw = Window.GetWidth();
-sh = Window.GetHeight();
-
-# Aspect-safe cover scaling for the dark radial background
 bg.raw = Image("background.png");
-scale_x = sw / bg.raw.GetWidth();
-scale_y = sh / bg.raw.GetHeight();
-bg_scale = scale_x;
-if (scale_y > bg_scale) bg_scale = scale_y;
-bg.w = Math.Int(bg.raw.GetWidth() * bg_scale);
-bg.h = Math.Int(bg.raw.GetHeight() * bg_scale);
-bg.sprite = Sprite(bg.raw.Scale(bg.w, bg.h));
-bg.sprite.SetPosition(Math.Int(sw / 2 - bg.w / 2), Math.Int(sh / 2 - bg.h / 2), -10);
+bg.sprite = Sprite();
 
-# Crisp centered transparent logo scaled proportionally to screen height
-logo_target = Math.Int(sh * 0.145);
-if (logo_target < 96) logo_target = 96;
-if (logo_target > 180) logo_target = 180;
-logo.raw = Image("logo.png");
-logo.img = logo.raw.Scale(logo_target, logo_target);
-logo.sprite = Sprite(logo.img);
-logo.x = Math.Int(sw / 2 - logo_target / 2);
-logo.y = Math.Int(sh * 0.43 - logo_target / 2);
-logo.sprite.SetPosition(logo.x, logo.y, 10);
+# Pre-scaled 160x160 RGBA logo (no runtime .Scale() on RGBA image)
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.w = logo.image.GetWidth();
+logo.h = logo.image.GetHeight();
 logo.sprite.SetOpacity(1);
 
-# Rounded thin progress bar underneath the logo
 bar.raw_bg = Image("bar-bg.png");
 bar.raw_fg = Image("bar-fg.png");
 bar.w = bar.raw_bg.GetWidth();
 bar.h = bar.raw_bg.GetHeight();
-bar.x = Math.Int(sw / 2 - bar.w / 2);
-bar.y = Math.Int(logo.y + logo_target + 34);
-
 bar.bg_sprite = Sprite(bar.raw_bg);
-bar.bg_sprite.SetPosition(bar.x, bar.y, 10);
 bar.fg_sprite = Sprite();
-bar.fg_sprite.SetPosition(bar.x, bar.y, 11);
 
-# Status message below progress bar
 msg.sprite = Sprite();
-msg.y = bar.y + 22;
-
-fun set_status_text(txt) {
-    if (!txt) txt = "";
-    msg.img = Image.Text(txt, 0.58, 0.64, 0.72, 1.0, "Sans 11");
-    msg.sprite.SetImage(msg.img);
-    msg.sprite.SetPosition(sw / 2 - msg.img.GetWidth() / 2, msg.y, 10);
-}
-
+global.status_text = "Starting Kramer OS…";
 mode = Plymouth.GetMode();
 if (mode == "shutdown") {
-    set_status_text("Shutting down…");
+    global.status_text = "Shutting down…";
 } else if (mode == "reboot") {
-    set_status_text("Restarting…");
+    global.status_text = "Restarting…";
 } else if (mode == "updates" || mode == "system-upgrade") {
-    set_status_text("Installing updates…");
-} else {
-    set_status_text("Starting Kramer OS…");
+    global.status_text = "Installing updates…";
 }
 
+global.win_x = -1;
+global.win_y = -1;
+global.win_w = -1;
+global.win_h = -1;
+global.bar_x = 0;
+global.bar_y = 0;
 global.progress = 0;
 global.has_boot_progress = 0;
 global.dialog_active = 0;
+
+fun set_status_text(txt) {
+    if (!txt) txt = "";
+    global.status_text = txt;
+    msg.img = Image.Text(txt, 0.62, 0.68, 0.76, 1.0, "Sans 11");
+    msg.sprite.SetImage(msg.img);
+    msg.sprite.SetX(Math.Int(global.win_x + global.win_w / 2 - msg.img.GetWidth() / 2));
+    msg.sprite.SetY(Math.Int(global.bar_y + 22));
+    msg.sprite.SetZ(20);
+}
+
+fun layout_screen() {
+    wx = Window.GetX();
+    wy = Window.GetY();
+    sw = Window.GetWidth();
+    sh = Window.GetHeight();
+    if (wx == global.win_x && wy == global.win_y && sw == global.win_w && sh == global.win_h) {
+        return;
+    }
+    global.win_x = wx;
+    global.win_y = wy;
+    global.win_w = sw;
+    global.win_h = sh;
+
+    scale_x = sw / bg.raw.GetWidth();
+    scale_y = sh / bg.raw.GetHeight();
+    bg_scale = scale_x;
+    if (scale_y > bg_scale) bg_scale = scale_y;
+    bg.w = Math.Int(bg.raw.GetWidth() * bg_scale);
+    bg.h = Math.Int(bg.raw.GetHeight() * bg_scale);
+    bg.sprite.SetImage(bg.raw.Scale(bg.w, bg.h));
+    bg.sprite.SetX(Math.Int(wx + sw / 2 - bg.w / 2));
+    bg.sprite.SetY(Math.Int(wy + sh / 2 - bg.h / 2));
+    bg.sprite.SetZ(-10);
+
+    logo.x = Math.Int(wx + sw / 2 - logo.w / 2);
+    logo.y = Math.Int(wy + sh * 0.43 - logo.h / 2);
+    logo.sprite.SetX(logo.x);
+    logo.sprite.SetY(logo.y);
+    logo.sprite.SetZ(20);
+    logo.sprite.SetOpacity(1);
+
+    global.bar_x = Math.Int(wx + sw / 2 - bar.w / 2);
+    global.bar_y = Math.Int(logo.y + logo.h + 30);
+    bar.bg_sprite.SetX(global.bar_x);
+    bar.bg_sprite.SetY(global.bar_y);
+    bar.bg_sprite.SetZ(15);
+    bar.fg_sprite.SetX(global.bar_x);
+    bar.fg_sprite.SetY(global.bar_y);
+    bar.fg_sprite.SetZ(16);
+
+    set_status_text(global.status_text);
+}
+
+layout_screen();
 
 fun render_bar(frac) {
     if (frac < 0.04) frac = 0.04;
@@ -75,7 +103,9 @@ fun render_bar(frac) {
     if (fill_w < 6) fill_w = 6;
     cropped = bar.raw_fg.Crop(0, 0, fill_w, bar.h);
     bar.fg_sprite.SetImage(cropped);
-    bar.fg_sprite.SetPosition(bar.x, bar.y, 11);
+    bar.fg_sprite.SetX(global.bar_x);
+    bar.fg_sprite.SetY(global.bar_y);
+    bar.fg_sprite.SetZ(16);
 }
 
 fun progress_callback(duration, progress) {
@@ -86,10 +116,10 @@ fun progress_callback(duration, progress) {
 Plymouth.SetBootProgressFunction(progress_callback);
 
 fun refresh_callback() {
+    layout_screen();
     t = Plymouth.GetTime();
-    logo.sprite.SetOpacity(0.88 + 0.12 * Math.Sin(t * 1.4));
+    logo.sprite.SetOpacity(0.90 + 0.10 * Math.Sin(t * 1.4));
     if (global.dialog_active == 0 && global.has_boot_progress == 0) {
-        # Smooth sliding pill while progress is indeterminate
         ind = 0.25 + 0.55 * (0.5 - 0.5 * Math.Cos(t * 1.8));
         render_bar(ind);
     }
@@ -123,31 +153,38 @@ fun hide_password_dialog() {
 }
 
 fun display_password_callback(prompt, bullets) {
+    layout_screen();
     global.dialog_active = 1;
     bar.bg_sprite.SetOpacity(0);
     bar.fg_sprite.SetOpacity(0);
     msg.sprite.SetOpacity(0);
 
-    box_x = sw / 2 - pwd.box_img.GetWidth() / 2;
-    box_y = bar.y + 8;
+    box_x = Math.Int(global.win_x + global.win_w / 2 - pwd.box_img.GetWidth() / 2);
+    box_y = Math.Int(global.bar_y + 8);
     pwd.box_sprite.SetImage(pwd.box_img);
-    pwd.box_sprite.SetPosition(box_x, box_y, 20);
+    pwd.box_sprite.SetX(box_x);
+    pwd.box_sprite.SetY(box_y);
+    pwd.box_sprite.SetZ(25);
     pwd.box_sprite.SetOpacity(1);
 
     p_img = Image.Text(prompt, 0.80, 0.84, 0.90, 1.0, "Sans 11");
     pwd.prompt_sprite.SetImage(p_img);
-    pwd.prompt_sprite.SetPosition(sw / 2 - p_img.GetWidth() / 2, box_y - 28, 20);
+    pwd.prompt_sprite.SetX(Math.Int(global.win_x + global.win_w / 2 - p_img.GetWidth() / 2));
+    pwd.prompt_sprite.SetY(Math.Int(box_y - 28));
+    pwd.prompt_sprite.SetZ(25);
     pwd.prompt_sprite.SetOpacity(1);
 
     max_dots = 20;
     if (bullets > max_dots) bullets = max_dots;
     spacing = 14;
     total_w = bullets * spacing;
-    start_x = sw / 2 - total_w / 2;
-    dot_y = box_y + pwd.box_img.GetHeight() / 2 - pwd.bullet_img.GetHeight() / 2;
+    start_x = Math.Int(global.win_x + global.win_w / 2 - total_w / 2);
+    dot_y = Math.Int(box_y + pwd.box_img.GetHeight() / 2 - pwd.bullet_img.GetHeight() / 2);
     for (i = 0; i < max_dots; i++) {
         if (!pwd.bullets[i]) pwd.bullets[i] = Sprite(pwd.bullet_img);
-        pwd.bullets[i].SetPosition(start_x + i * spacing, dot_y, 21);
+        pwd.bullets[i].SetX(start_x + i * spacing);
+        pwd.bullets[i].SetY(dot_y);
+        pwd.bullets[i].SetZ(26);
         if (i < bullets) {
             pwd.bullets[i].SetOpacity(1);
         } else {
