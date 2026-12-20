@@ -167,6 +167,12 @@ cp -a "$ROOTFS/usr/share/plymouth/themes/spinner" "$ROOTFS/usr/share/plymouth/th
 rm -f "$ROOTFS/usr/share/plymouth/themes/kramer/spinner.plymouth"
 install -D -m 0644 plymouth/kramer/kramer.plymouth "$ROOTFS/usr/share/plymouth/themes/kramer/kramer.plymouth"
 install -D -m 0644 plymouth/kramer/watermark.png "$ROOTFS/usr/share/plymouth/themes/kramer/watermark.png"
+rm -f "$ROOTFS/usr/share/plymouth/themes/kramer"/animation-*.png "$ROOTFS/usr/share/plymouth/themes/kramer"/throbber-*.png
+install -m 0644 plymouth/kramer/throbber-*.png "$ROOTFS/usr/share/plymouth/themes/kramer/"
+for f in plymouth/kramer/throbber-*.png; do
+    base="$(basename "$f")"
+    install -m 0644 "$f" "$ROOTFS/usr/share/plymouth/themes/kramer/animation-${base#throbber-}"
+done
 run_in_rootfs update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/kramer/kramer.plymouth 200
 run_in_rootfs update-alternatives --set default.plymouth /usr/share/plymouth/themes/kramer/kramer.plymouth
 # GRUB theme (shared by Live ISO and installed disk)
