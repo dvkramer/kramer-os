@@ -161,9 +161,12 @@ install -D -m 0644 assets/kramer-start.png "$ROOTFS/usr/share/pixmaps/kramer-sta
 install -D -m 0644 config/kcm-about-distrorc "$ROOTFS/etc/xdg/kcm-about-distrorc"
 install -D -m 0644 assets/wallpapers/kramer-os.png "$ROOTFS/usr/share/pixmaps/kramer-boot.png"
 rm -f "$ROOTFS"/usr/share/backgrounds/*.jpg || true
-# Plymouth splash theme (clean dark radial canvas, transparent logo, progress bar, LUKS prompt)
+# Plymouth splash theme (standard Ubuntu two-step spinner + Kramer watermark)
 rm -rf "$ROOTFS/usr/share/plymouth/themes/kramer"
-cp -r plymouth/kramer "$ROOTFS/usr/share/plymouth/themes/kramer"
+cp -a "$ROOTFS/usr/share/plymouth/themes/spinner" "$ROOTFS/usr/share/plymouth/themes/kramer"
+rm -f "$ROOTFS/usr/share/plymouth/themes/kramer/spinner.plymouth"
+install -D -m 0644 plymouth/kramer/kramer.plymouth "$ROOTFS/usr/share/plymouth/themes/kramer/kramer.plymouth"
+install -D -m 0644 plymouth/kramer/watermark.png "$ROOTFS/usr/share/plymouth/themes/kramer/watermark.png"
 run_in_rootfs update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/kramer/kramer.plymouth 200
 run_in_rootfs update-alternatives --set default.plymouth /usr/share/plymouth/themes/kramer/kramer.plymouth
 # GRUB theme (shared by Live ISO and installed disk)
