@@ -17,6 +17,7 @@ add_pin() {
 launchers=""
 add_pin "microsoft-edge.desktop"
 add_pin "kramer-intelligence.desktop"
+add_pin "ai.dak.desktop.desktop"
 add_pin "antigravity.desktop"
 if [ ! -e "$HOME/.config/kramer-apps-done" ]; then
     add_pin "kramer-setup-apps.desktop"

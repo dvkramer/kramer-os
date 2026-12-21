@@ -135,6 +135,7 @@ kde-spectacle
 galculator
 htop
 mesa-utils
+mesa-vulkan-drivers
 switcheroo-control
 bluez
 bluedevil

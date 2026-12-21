@@ -119,6 +119,43 @@ if [ ! -f "$ROOTFS/.packages-done" ]; then
   run_in_rootfs apt-get install -y --no-install-recommends -o APT::Keep-Downloaded-Packages=true "${packages[@]}"
   touch "$ROOTFS/.packages-done"
 fi
+if [ ! -f "$ROOTFS/.dak-done" ]; then
+  echo "=== [b2] DAK desktop + CLI (pinned signed APT archive) ==="
+  DAK_FPR="D91EE13AB0F36C3C56484EAE9AF3359948F9CA5C"
+  install -m 0644 config/dak/archive-public.asc "$ROOTFS/tmp/dak-archive-public.asc"
+  mkdir -m 0700 -p "$ROOTFS/tmp/dak-gnupg"
+  actual_fpr="$(run_in_rootfs gpg --homedir /tmp/dak-gnupg --batch --no-options --with-colons --show-keys /tmp/dak-archive-public.asc \
+    | awk -F: '$1=="pub"{n++} $1=="fpr"&&!seen{print $10;seen=1} END{if(n!=1)exit 1}')"
+  if [ "$actual_fpr" != "$DAK_FPR" ]; then
+    rm -rf "$ROOTFS/tmp/dak-gnupg" "$ROOTFS/tmp/dak-archive-public.asc"
+    echo "ERROR: DAK archive key fingerprint mismatch: $actual_fpr" >&2
+    exit 1
+  fi
+  mkdir -p "$ROOTFS/usr/share/keyrings" "$ROOTFS/etc/apt/sources.list.d" "$ROOTFS/etc/apt/preferences.d"
+  run_in_rootfs sh -c 'gpg --homedir /tmp/dak-gnupg --batch --no-options --dearmor < /tmp/dak-archive-public.asc > /usr/share/keyrings/dak-archive-keyring.gpg'
+  chmod 644 "$ROOTFS/usr/share/keyrings/dak-archive-keyring.gpg"
+  rm -rf "$ROOTFS/tmp/dak-gnupg" "$ROOTFS/tmp/dak-archive-public.asc"
+  cat > "$ROOTFS/etc/apt/sources.list.d/dak-bootstrap.sources" <<'EOF'
+Types: deb
+URIs: https://dvkramer.github.io/DAK/apt
+Suites: ./
+Architectures: amd64
+Signed-By: /usr/share/keyrings/dak-archive-keyring.gpg
+EOF
+  cat > "$ROOTFS/etc/apt/preferences.d/dak-bootstrap" <<'EOF'
+Package: dak-desktop
+Pin: origin "dvkramer.github.io"
+Pin-Priority: 700
+
+Package: *
+Pin: origin "dvkramer.github.io"
+Pin-Priority: -1
+EOF
+  run_in_rootfs apt-get update
+  run_in_rootfs apt-get install -y --no-install-recommends -o APT::Keep-Downloaded-Packages=true dak-desktop
+  rm -f "$ROOTFS/etc/apt/sources.list.d/dak-bootstrap.sources" "$ROOTFS/etc/apt/preferences.d/dak-bootstrap"
+  touch "$ROOTFS/.dak-done"
+fi
 
 # ================================================================ stage c
 echo "=== [c] Kramer OS overlay ==="
