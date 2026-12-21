@@ -81,9 +81,23 @@ install_antigravity() {
   if [ -f /opt/antigravity/chrome-sandbox ]; then
     chmod 4755 /opt/antigravity/chrome-sandbox || return 1
   fi
-  ln -sfn /opt/antigravity/antigravity /usr/bin/antigravity || return 1
 
-  icon_src="$(find /opt/antigravity -maxdepth 4 -iname '*antigravity*.png' | head -n1 || true)"
+  local ag_bin=""
+  for candidate in /opt/antigravity/antigravity /opt/antigravity/antigravity-app; do
+    if [ -x "$candidate" ] && [ -f "$candidate" ]; then
+      ag_bin="$candidate"
+      break
+    fi
+  done
+  if [ -z "$ag_bin" ]; then
+    ag_bin="$(find /opt/antigravity -maxdepth 1 -type f -executable \
+      ! -name 'chrome-sandbox' ! -name 'chrome_crashpad_handler' ! -name '*.so*' \
+      -printf '%s %p\n' 2>/dev/null | sort -rn | awk 'NR==1{print $2}')"
+  fi
+  [ -n "$ag_bin" ] && [ -x "$ag_bin" ] || { echo "ERROR: Could not locate Antigravity executable in /opt/antigravity." >&2; return 1; }
+  ln -sfn "$ag_bin" /usr/bin/antigravity || return 1
+
+  icon_src="$(find /opt/antigravity -type f \( -iname '*antigravity*.png' -o -iname 'icon.png' \) | head -n1 || true)"
   desktop_src="/usr/local/share/kramer/antigravity.desktop"
   if [ -f "$desktop_src" ]; then
     if [ -n "$icon_src" ]; then
