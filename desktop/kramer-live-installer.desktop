@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install Kramer OS
+Exec=/usr/local/bin/kramer-live-installer
+Icon=kramer-logo
+Terminal=false
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

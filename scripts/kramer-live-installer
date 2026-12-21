@@ -1,0 +1,36 @@
+#!/bin/sh
+# Start Calamares once per KDE live session. Never run on the installed OS.
+set -eu
+
+is_live_boot() {
+    case " $1 " in
+        *" boot=casper "*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Side-effect-free check for the installer regression tests.
+if [ "${1:-}" = "--check" ]; then
+    is_live_boot "${2:-}"
+    exit $?
+fi
+
+is_live_boot "$(cat /proc/cmdline)" || exit 0
+[ "$(id -un)" = kramer ] || exit 0
+[ -n "${DISPLAY:-}" ] || exit 0
+[ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] || exit 0
+
+# Plasma may still be creating its desktop when autostart entries run.
+for _ in $(seq 1 30); do
+    if pgrep -u "$(id -u)" -x plasmashell >/dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+sleep 2
+
+# An atomic runtime marker prevents duplicate windows; a closed installer
+# can always be reopened manually via the existing desktop launcher.
+mkdir "$XDG_RUNTIME_DIR/kramer-live-installer-started" 2>/dev/null || exit 0
+xhost +SI:localuser:root >/dev/null 2>&1 || true
+exec pkexec /usr/bin/calamares

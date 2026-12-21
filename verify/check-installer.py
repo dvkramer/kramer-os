@@ -66,7 +66,8 @@ def check_config(configs):
         check("/home/" not in cmd, "Cleanup must not touch existing homes")
     excludes = configs["unpackfs"]["unpack"][0]["exclude"]
     for path in ["/etc/polkit-1/rules.d/49-live-installer.rules",
-                 "/etc/skel/Desktop/install-kramer-os.desktop", "/etc/calamares/"]:
+                 "/etc/skel/Desktop/install-kramer-os.desktop", "/etc/calamares/",
+                 "/etc/xdg/autostart/kramer-live-installer.desktop", "/usr/local/bin/kramer-live-installer"]:
         check(path in excludes, f"Live-only file would be copied: {path}")
     part = configs["partition"]
     check(part.get("requiredStorage", 0) > 0, "partition.conf must set requiredStorage")
@@ -93,6 +94,16 @@ def check_staging(commands):
         launcher = root / "etc/skel/Desktop/install-kramer-os.desktop"
         check(rule.read_bytes() == (ROOT / "config" / rule.name).read_bytes(), "Wrong live rule")
         check(launcher.stat().st_mode & 0o111, "Installer launcher is not executable")
+        autostart = root / "etc/xdg/autostart/kramer-live-installer.desktop"
+        autostart_script = root / "usr/local/bin/kramer-live-installer"
+        check(autostart.read_bytes() == (ROOT / "desktop" / autostart.name).read_bytes(), "Wrong live installer autostart entry")
+        check(autostart_script.stat().st_mode & 0o111, "Live installer autostart script is not executable")
+        check(autostart_script.read_bytes() == (ROOT / "scripts" / autostart_script.name).read_bytes(), "Wrong live installer script")
+        for cmdline, expected in [("quiet boot=casper username=kramer", 0), ("boot=casper", 0), ("root=UUID=disk quiet", 1), ("other=boot=casper", 1), ("boot=casper2", 1)]:
+            result = subprocess.run([str(autostart_script), "--check", cmdline])
+            check(result.returncode == expected, f"Incorrect live-boot check: {cmdline}")
+        icon = root / "usr/share/pixmaps/kramer-intel.png"
+        check(icon.read_bytes() == (ROOT / "assets/kramer-intelligence.png").read_bytes(), "Wrong Kramer Intelligence icon")
         sddm = root / "etc/sddm.conf"
         check("User=kramer" in sddm.read_text().splitlines(), "Live login missing")
         # Run just the sed expression on the fixture. Never execute arbitrary cleanup as root.

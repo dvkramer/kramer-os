@@ -41,6 +41,13 @@ else
     ' _ "$root"
 fi
 bash installer/stage.sh "$root"
+dak_version=$(chroot "$root" dpkg-query -W -f='${Version}' dak-desktop)
+dak_minimum=$(cat config/dak/min-version)
+dpkg --compare-versions "$dak_version" ge "$dak_minimum" || {
+    echo "DAK $dak_version is older than $dak_minimum; run build.sh to refresh from signed APT." >&2
+    exit 1
+}
+echo "Verified DAK version $dak_version (minimum $dak_minimum)"
 [[ -s "$mbr" ]] || { echo "Missing GRUB hybrid MBR: $mbr" >&2; exit 1; }
 
 # Casper needs overlay loaded before it looks for a writable live filesystem.
@@ -65,7 +72,7 @@ chroot "$root" dpkg-query -W -f='${Package} ${Version}\n' > "$iso/casper/filesys
 cp "$iso/casper/filesystem.manifest" "$iso/casper/filesystem.manifest-desktop"
 du -sx --block-size=1 "$root" | cut -f1 > "$iso/casper/filesystem.size"
 mksquashfs "$root" "$iso/casper/filesystem.squashfs" -comp zstd -Xcompression-level 10 -b 1M -noappend \
-    -wildcards -e ".extracted" ".packages-done" "tmp/fake.db" ".bootstrapped" "root/chroot-setup.sh"
+    -wildcards -e ".extracted" ".packages-done" ".dak-done" "tmp/fake.db" ".bootstrapped" "root/chroot-setup.sh"
 
 # Let xorriso resolve the new partition offset after the SquashFS size changes.
 tmp=$(mktemp -d -- "$(dirname "$output")/.kramer-iso.XXXXXXXX")

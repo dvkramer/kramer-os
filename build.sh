@@ -119,7 +119,9 @@ if [ ! -f "$ROOTFS/.packages-done" ]; then
   run_in_rootfs apt-get install -y --no-install-recommends -o APT::Keep-Downloaded-Packages=true "${packages[@]}"
   touch "$ROOTFS/.packages-done"
 fi
-if [ ! -f "$ROOTFS/.dak-done" ]; then
+DAK_MIN_VERSION="$(cat config/dak/min-version)"
+DAK_INSTALLED="$(run_in_rootfs dpkg-query -W -f='${Version}' dak-desktop 2>/dev/null || true)"
+if [ ! -f "$ROOTFS/.dak-done" ] || ! dpkg --compare-versions "$DAK_INSTALLED" ge "$DAK_MIN_VERSION"; then
   echo "=== [b2] DAK desktop + CLI (pinned signed APT archive) ==="
   DAK_FPR="D91EE13AB0F36C3C56484EAE9AF3359948F9CA5C"
   install -m 0644 config/dak/archive-public.asc "$ROOTFS/tmp/dak-archive-public.asc"
@@ -154,6 +156,11 @@ EOF
   run_in_rootfs apt-get update
   run_in_rootfs apt-get install -y --no-install-recommends -o APT::Keep-Downloaded-Packages=true dak-desktop
   rm -f "$ROOTFS/etc/apt/sources.list.d/dak-bootstrap.sources" "$ROOTFS/etc/apt/preferences.d/dak-bootstrap"
+  DAK_INSTALLED="$(run_in_rootfs dpkg-query -W -f='${Version}' dak-desktop)"
+  if ! dpkg --compare-versions "$DAK_INSTALLED" ge "$DAK_MIN_VERSION"; then
+    echo "ERROR: DAK $DAK_INSTALLED is older than required $DAK_MIN_VERSION. Wait for signed archive publication." >&2
+    exit 1
+  fi
   touch "$ROOTFS/.dak-done"
 fi
 
@@ -224,7 +231,6 @@ run_in_rootfs grub-mkfont -s 14 -o /boot/grub/themes/kramer/font-sm.pf2 /usr/sha
 rm -rf "$ROOTFS/usr/share/plasma/look-and-feel/org.krameros.splash"
 mkdir -p "$ROOTFS/usr/share/plasma/look-and-feel"
 cp -r ksplash/org.krameros.splash "$ROOTFS/usr/share/plasma/look-and-feel/org.krameros.splash"
-install -D -m 0644 assets/logo.png "$ROOTFS/usr/share/pixmaps/kramer-intel.png"
 # Kramer Intelligence (MIT-licensed Electron runtime + app)
 ELECTRON_ZIP="$CACHE/electron-${ELECTRON_VERSION}-linux-x64.zip"
 dl "$ELECTRON_URL" "$ELECTRON_ZIP"

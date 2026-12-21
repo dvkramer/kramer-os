@@ -39,13 +39,13 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n build.sh build-fixed.sh scripts/kramer-setup-apps-worker scripts/wsl-build.sh installer/packages.sh installer/prepare.sh installer/stage.sh
-          sh -n initramfs/casper scripts/kramer-desktop scripts/kramer-intelligence scripts/kramer-apps-firstboot
+          for script in build.sh build-fixed.sh scripts/kramer-setup-apps-worker scripts/wsl-build.sh installer/packages.sh installer/prepare.sh installer/stage.sh; do bash -n "$script"; done
+          for script in initramfs/casper scripts/kramer-desktop scripts/kramer-intelligence scripts/kramer-apps-firstboot scripts/kramer-live-installer; do sh -n "$script"; done
           python3 -m py_compile scripts/kramer-setup-apps
 
   build-iso:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/26LTS' && contains(github.event.head_commit.message, '[build iso]'))))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -69,6 +69,36 @@ jobs:
           sha256sum kramer-os-1.0.iso | tee kramer-os-1.0.iso.sha256
           xorriso -indev kramer-os-1.0.iso -report_el_torito plain
 
+      - name: Verify packaged live installer, KI artwork and DAK version
+        run: |
+          set -euo pipefail
+          image=iso/casper/filesystem.squashfs
+          cmp desktop/kramer-live-installer.desktop <(sudo unsquashfs -cat "$image" etc/xdg/autostart/kramer-live-installer.desktop)
+          cmp scripts/kramer-live-installer <(sudo unsquashfs -cat "$image" usr/local/bin/kramer-live-installer)
+          cmp assets/kramer-intelligence.png <(sudo unsquashfs -cat "$image" usr/share/pixmaps/kramer-intel.png)
+          dak_version=$(awk '$1 == "dak-desktop" {print $2}' iso/casper/filesystem.manifest)
+          test -n "$dak_version"
+          dpkg --compare-versions "$dak_version" ge "$(cat config/dak/min-version)"
+          echo "ISO includes DAK $dak_version"
+          xorriso -indev kramer-os-1.0.iso -find /casper/filesystem.squashfs -exec report_lba --
+
+      - name: Remove disposable runner staging trees after verification
+        run: sudo rm -rf -- rootfs iso esp
+
+      - name: Install live boot test prerequisites
+        run: sudo apt-get install -y qemu-system-x86 qemu-utils tesseract-ocr
+
+      - name: Boot live ISO and verify automatic installer launch
+        run: python3 verify/boot-live-installer.py kramer-os-1.0.iso live-boot-test
+
+      - name: Upload live boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-boot-test
+          path: live-boot-test/
+          if-no-files-found: ignore
+
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
@@ -79,16 +109,19 @@ jobs:
           retention-days: 14
 
       - name: Split and publish GitHub Release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release) || (github.event_name == 'push' && github.ref == 'refs/heads/26LTS' && contains(github.event.head_commit.message, '[build iso]'))
         env:
           GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.release_tag }}
         run: |
+          set -euo pipefail
+          tag="${REQUESTED_TAG:-26lts-${GITHUB_SHA:0:12}}"
           mkdir -p release-parts
           split -b 1900M -d -a 2 kramer-os-1.0.iso release-parts/kramer-os-1.0.iso.part
           cp kramer-os-1.0.iso.sha256 release-parts/
           (cd release-parts && sha256sum kramer-os-1.0.iso.part* > SHA256SUMS.txt)
-          if gh release view "${{ inputs.release_tag }}" >/dev/null 2>&1; then
-            gh release upload "${{ inputs.release_tag }}" release-parts/* --clobber
-          else
-            gh release create "${{ inputs.release_tag }}" release-parts/* --title "Kramer OS 1.0" --notes "Reassemble with: cat kramer-os-1.0.iso.part* > kramer-os-1.0.iso && sha256sum -c kramer-os-1.0.iso.sha256"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; leaving existing release unchanged."
+            exit 1
           fi
+          gh release create "$tag" release-parts/* --target "$GITHUB_SHA" --title "Kramer OS 1.0 (${GITHUB_REF_NAME})" --notes "Reassemble with: cat kramer-os-1.0.iso.part* > kramer-os-1.0.iso && sha256sum -c kramer-os-1.0.iso.sha256"
